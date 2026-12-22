@@ -1,0 +1,11 @@
+{
+  "name": "Dare You",
+  "short_name": "Dare You",
+  "description": "Bet against yourself on finishing tasks.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#161312",
+  "theme_color": "#161312",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}

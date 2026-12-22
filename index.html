@@ -7,7 +7,11 @@
   <meta name="theme-color" content="#161312" media="(prefers-color-scheme: dark)">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <title>Dare You</title>
-  <link rel="manifest" href="manifest.json">
+  <link id="manifest" rel="manifest" href="manifest.json">
+  <script>
+    // Android colours an installed app's system bars from the manifest, which can't follow the theme by itself.
+    if (matchMedia('(prefers-color-scheme: dark)').matches) document.getElementById('manifest').href = 'manifest-dark.json';
+  </script>
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="tokens.css">
   <link rel="stylesheet" href="style.css">
@@ -56,6 +60,7 @@
   <script src="js/tree.js"></script>
   <script src="js/elo.js"></script>
   <script src="js/session.js"></script>
+  <script src="js/tasks.js"></script>
   <script src="js/parser.js"></script>
   <script src="js/phrase.js"></script>
   <script src="js/categorizer.js"></script>

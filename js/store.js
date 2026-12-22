@@ -15,14 +15,14 @@ window.DY = window.DY || {};
     const tree = node('All');
     tree.id = 'root';
     const s = {
-      version: 2,
+      version: 3,
       onboarded: false, // category wizard finished or skipped
-      user: { elo: 1200, games: 0, history: [{ t: Date.now(), elo: 1200 }] },
+      user: { elo: 1200, skill: 1200, games: 0, history: [{ t: Date.now(), elo: 1200 }] },
       tree,
       starters: {},     // verb -> count, learned from confirmed titles
       tasks: [],
       sessions: [],
-      settings: { k: 32 },
+      settings: {},
     };
     return s;
   }
@@ -31,9 +31,9 @@ window.DY = window.DY || {};
   const V1_SEEDS = ['work/coding', 'work/comms', 'home/chores', 'health/exercise', 'learning/study', 'admin/errands',
     'work', 'home', 'health', 'learning', 'admin'];
 
-  /** v1 kept one global vocab; v2 gives every category its own tag cloud. */
+  /** v1 kept one global vocab; v2 gives every category its own tag cloud; v3 adds steps, attempts and the hidden rating. */
   function migrate(s) {
-    s.settings = s.settings || { k: 32 };
+    s.settings = s.settings || {};
     if (s.version === 1) {
       const T = DY.tree;
       const byKey = new Map(T.allPaths(s.tree).map(({ path, node }) => [T.key(path), node]));
@@ -55,6 +55,17 @@ window.DY = window.DY || {};
       s.onboarded = s.tree.children.length > 0;
       s.version = 2;
     }
+    if (s.version === 2) {
+      s.user.skill = s.user.elo;
+      for (const t of s.tasks) {
+        Object.assign(t, { parentId: null, prevId: null, carriedMin: 0, base: null, stuck: 0, paid: 0, extensions: [] });
+        if (!t.bet) continue;
+        t.bet.weight = 1;
+        t.bet.win = t.bet.k * (1 - t.bet.p); t.bet.lose = t.bet.k * t.bet.p;   // bets already taken keep the stakes they were shown
+      }
+      for (const x of s.sessions) x.source = 'manual';
+      s.version = 3;
+    }
     return s;
   }
 
@@ -63,8 +74,8 @@ window.DY = window.DY || {};
       const raw = localStorage.getItem(KEY);
       if (raw) {
         const s = JSON.parse(raw);
-        if (s && s.version === 1) localStorage.setItem(KEY + '.backup-v1', raw);
-        if (s && (s.version === 1 || s.version === 2)) return migrate(s);
+        if (s && s.version < 3) localStorage.setItem(KEY + '.backup-v' + s.version, raw);
+        if (s && [1, 2, 3].includes(s.version)) return migrate(s);
       }
     } catch (e) { console.warn('load failed', e); }
     return fresh();
@@ -78,7 +89,7 @@ window.DY = window.DY || {};
 
   function importJSON(str) {
     const s = JSON.parse(str);
-    if (!s || ![1, 2].includes(s.version) || !s.tree || !Array.isArray(s.tasks)) throw new Error('Not a Dare You export');
+    if (!s || ![1, 2, 3].includes(s.version) || !s.tree || !Array.isArray(s.tasks)) throw new Error('Not a Dare You export');
     return migrate(s);
   }
 

@@ -5,7 +5,6 @@
  */
 (function (DY) {
   const MIN = 60000;
-  const round5 = (x) => Math.max(5, Math.round(x / 5) * 5);
 
   function analyzeLocal(text, state, opts) {
     opts = opts || {};
@@ -29,12 +28,27 @@
     return res;
   }
 
-  /** Estimate guess: short windows -> min(window, typical), else the category's median duration. */
-  function suggestEstimate(e, state, now) {
-    const med = e.path ? DY.tree.shrunk(state.tree, e.path).medianMin : null;
-    const window = e.deadline ? (e.deadline - now) / MIN : null;
-    if (window != null && window > 0 && window < 180) return round5(Math.min(window, med != null ? med : window * 0.6));
-    return med != null ? round5(med) : null;
+  /** One step per line; each line may carry its own deadline, estimate and #category. */
+  function parseSteps(text, state, now) {
+    const out = [];
+    for (const line of String(text || '').split('\n')) {
+      const clean = line.replace(/^\s*(?:[-*•]|\d+[.)])\s+/, '').trim();
+      if (!clean) continue;
+      for (const d of DY.parser.parseMany(clean, now, state.tree, { verbs: DY.parser.verbSet(state.starters) }).drafts) {
+        if (!d.title) continue;
+        out.push({ title: d.title, estimateMin: d.estimateMin || null, end: d.deadline ? d.deadline.getTime() : null,
+          path: d.explicit && d.explicit.status !== 'ambiguous' ? d.explicit.path : null });
+      }
+    }
+    return out;
+  }
+
+  /** A deadline typed on its own: "fri 5pm", "in 2 hours", "tomorrow". */
+  function parseWhen(text, state, now) {
+    const v = String(text || '').trim();
+    if (!v) return null;
+    const d = DY.parser.parseMany('finish it ' + (/^(in|by|at|on|before|until|till|within|today|tonight|tomorrow|tmr)\b/i.test(v) ? '' : 'by ') + v, now, state.tree, {}).drafts[0];
+    return d && d.deadline ? d.deadline.getTime() : null;
   }
 
   /** Apply the user's per-card choices and work out what is still missing. */
@@ -42,16 +56,23 @@
     ov = ov || {};
     const e = Object.assign({}, d);
     if (ov.path) { e.path = ov.path; e.catMode = 'chosen'; }
-    if (ov.deadline !== undefined) { e.deadline = ov.deadline ? new Date(ov.deadline) : null; e.inherited = false; }
-    if (ov.estimateMin) { e.estimateMin = ov.estimateMin; e.estMode = 'chosen'; }
-    else if (e.estMode !== 'explicit') {
-      e.estimateMin = suggestEstimate(e, state, now);
-      e.estMode = e.estimateMin ? 'suggested' : 'ask';
+    // { in: minutes } stays relative until the bet is taken
+    if (ov.deadline !== undefined) {
+      const dl = ov.deadline;
+      e.deadline = !dl ? null : new Date(dl.in ? now.getTime() + dl.in * MIN : dl);
+      e.inherited = false;
     }
-    e.end = e.deadline ? e.deadline.getTime() : DY.session.activeEnd(state, now.getTime());
+    if (ov.estimateMin) { e.estimateMin = ov.estimateMin; e.estMode = 'chosen'; }
+    else if (e.estMode !== 'explicit') {                    // optional: fall back to your usual time, or to nothing
+      e.estimateMin = null;
+      e.usualMin = e.path ? DY.tree.shrunk(state.tree, e.path).medianMin : null;
+      e.estMode = 'none';
+    }
+    const live = DY.session.activeEnd(state, now.getTime());
+    e.newSessionMin = !e.deadline && !live && ov.sessionMin ? ov.sessionMin : null;   // starts when the bet is taken
+    e.end = e.deadline ? e.deadline.getTime() : live || (e.newSessionMin ? now.getTime() + e.newSessionMin * MIN : null);
     e.missing = [];
     if (!e.path) e.missing.push('category');
-    if (!e.estimateMin) e.missing.push('estimate');
     if (!e.end) e.missing.push('deadline');
     else if (e.end <= now.getTime()) e.missing.push('future');
     e.ready = !e.missing.length;
@@ -61,5 +82,6 @@
   DY.analyzeLocal = analyzeLocal;
   DY.analyze = async (text, state, opts) => analyzeLocal(text, state, opts);
   DY.finalize = finalize;
-  DY.suggestEstimate = suggestEstimate;
+  DY.parseSteps = parseSteps;
+  DY.parseWhen = parseWhen;
 })(window.DY);

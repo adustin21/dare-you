@@ -135,7 +135,7 @@
       tasks: [{ id: 'a', title: 'Fix bug', path: ['Work', 'Coding'], status: 'won' }] };
     const s = DY.store.importJSON(JSON.stringify(v1));
     eq(DY.tree.allPaths(s.tree).map((x) => x.path.join('/')), ['Work', 'Work/Coding', 'Mine']);
-    eq(tagsOf(s, 'Work/Coding'), ['bug']); eq(s.user.elo, 1234); eq(s.onboarded, true); eq(s.version, 2);
+    eq(tagsOf(s, 'Work/Coding'), ['bug']); eq(s.user.elo, 1234); eq(s.onboarded, true); eq(s.version, 3); eq(s.user.skill, 1234);
   });
   test('type-ahead', () => { eq(DY.cat.matchPaths(freshState().tree, 'cod')[0], ['Work', 'Coding']); });
 
@@ -182,10 +182,131 @@
     const s = freshState(); DY.tree.ensurePath(s.tree, ['DC', 'Notes']); DY.tree.ensurePath(s.tree, ['Studies']);
     DY.tree.relocate(s, ['DC'], ['Studies']); eq(tagsOf(s, 'Studies'), ['dc']); ok(DY.tree.find(s.tree, ['Studies', 'Notes']));
   });
-  test('finalize prefills estimate for short window', () => {
+  test('an estimate is optional', () => {
     const s = freshState(); const r = DY.analyzeLocal('write a paragraph in 25 minutes', s, { now: NOW });
     const e = DY.finalize(r.drafts[0], { path: ['Learning', 'Study'] }, s, NOW);
-    eq(e.estMode, 'suggested'); eq(e.estimateMin, 15); ok(e.ready);
+    eq(e.estMode, 'none'); eq(e.estimateMin, null); ok(e.ready);
+    eq(DY.elo.computeBet(s, e, NOW.getTime()).basis.adj, 0);
+  });
+
+  // ---------- stakes ----------
+  const M = 60000, H = 60 * M, t0 = NOW.getTime(), TK = DY.tasks;
+  const near = (a, b, d) => ok(Math.abs(a - b) <= (d || 1e-6), `expected ${b}, got ${a}`);
+  const bet = (s, title, end, est, more) => TK.create(s, Object.assign({ title, path: ['Work', 'Coding'], estimateMin: est || null, deadline: end,
+    bet: DY.elo.computeBet(s, { title, path: ['Work', 'Coding'], estimateMin: est || null, end }, t0, []) }, more), t0);
+
+  test('ignoring a warning is expensive', () => {
+    const s = freshState(); const t = bet(s, 'Rewrite everything', t0 + 30 * M, 300);
+    ok(t.bet.p < 0.1); near(t.bet.lose, 80 * (1 - t.bet.p)); ok(t.bet.lose > 70);
+    near(DY.elo.resolve(s, t, 0, null, t0), -t.bet.lose); near(s.user.elo, 1200 - t.bet.lose);
+    ok(s.user.skill > 1190, 'odds rating uses plain Elo');
+  });
+  test('a safe bet loses as in plain Elo, below 50% never pays on average', () => {
+    for (let p = 0.02; p < 1; p += 0.02) {
+      const avg = p * (1 - p) - (1 - p) * DY.elo.lossOf({ k: 1, p });
+      if (p >= 0.5) near(avg, 0); else ok(avg < 0);
+    }
+  });
+  test('stakes start high and settle', () => {
+    const k = (games) => Math.round(DY.elo.kFor({ user: { games } })); eq([0, 5, 20, 200].map(k), [80, 57, 31, 24]);
+  });
+  test('accurate tracked estimate pays 25% more, self-reported does not', () => {
+    const run = (ms) => { const s = freshState(); const t = bet(s, 'x', t0 + 5 * H, 60); t.timer.spentMs = ms; return DY.elo.resolve(s, t, 1, 60, t0) / t.bet.win; };
+    near(run(60 * M), 1.25); near(run(46 * M), 1.25); near(run(30 * M), 1); near(run(0), 1);
+  });
+  test('rating never drops below 100', () => {
+    const s = freshState(); s.user.elo = 120; const t = bet(s, 'x', t0 + 30 * M, 300);
+    near(DY.elo.resolve(s, t, 0, null, t0), -20); eq(s.user.elo, 100);
+  });
+  test('odds stay honest for someone who really wins half', () => {
+    const s = freshState(); let x = 7, sum = 0; const N = 600; const rnd = () => (x = (x * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < N; i++) {
+      const p = DY.elo.prob(s.user.skill, 1200); if (i >= 100) sum += p;
+      DY.elo.resolve(s, { path: [], bet: { p, k: DY.elo.kFor(s) } }, rnd() < 0.5 ? 1 : 0, null, t0);
+    }
+    near(sum / (N - 100), 0.5, 0.05); ok(s.user.elo < s.user.skill);
+  });
+
+  // ---------- time and sessions ----------
+  test('usual time replaces a missing estimate', () => {
+    const s = freshState(); DY.tree.find(s.tree, ['Work', 'Coding']).durs = [60, 60, 60];
+    const b = DY.elo.computeBet(s, { path: ['Work', 'Coding'], estimateMin: null, end: t0 + H }, t0); eq(b.basis.need, 60); near(b.basis.adj, 200);
+  });
+  test('a chosen session starts with the bet, not before', () => {
+    const s = freshState(); const d = DY.analyzeLocal('write the report', s, { now: NOW }).drafts[0], o = { path: ['Work'], sessionMin: 60 };
+    eq(DY.finalize(d, o, s, NOW).end, t0 + H); eq(s.sessions.length, 0);
+    eq(DY.finalize(d, o, s, new Date(t0 + 4 * M)).end, t0 + 64 * M);
+  });
+  test('"in 1h" is counted from the bet; a passed deadline is not ready', () => {
+    const s = freshState(); const d = DY.analyzeLocal('write the report', s, { now: NOW }).drafts[0], later = new Date(t0 + 4 * M);
+    eq(DY.finalize(d, { path: ['Work'], deadline: { in: 60 } }, s, later).end, t0 + 64 * M);
+    const e = DY.finalize(d, { path: ['Work'], deadline: t0 }, s, later); ok(!e.ready); eq(e.missing, ['future']);
+  });
+  test('typed deadlines', () => {
+    const s = freshState(); eq(DY.parseWhen('fri 5pm', s, NOW), at(plus(3), 17, 0)); eq(DY.parseWhen('in 2 hours', s, NOW), t0 + 2 * H);
+    eq(DY.parseWhen('by tomorrow', s, NOW), at(plus(1), 23, 59)); eq(DY.parseWhen('whenever', s, NOW), null);
+  });
+  test('time is up: wait for an answer, lose after a day', () => {
+    const s = freshState(); const t = bet(s, 'x', t0 + H); t.timer.since = t0;
+    let r = DY.session.tick(s, t0 + 2 * H); eq([r.due.length, r.lost.length, t.status], [1, 0, 'open']); eq(t.timer.spentMs, H); ok(TK.isDue(s, t, t0 + 2 * H));
+    r = DY.session.tick(s, t0 + 3 * H); eq([r.due.length, r.changed], [0, false]);
+    r = DY.session.tick(s, t0 + 25 * H); eq([r.lost.length, t.status, t.reason], [1, 'lost', 'expired']);
+  });
+  test('ending a session early asks about its bets', () => {
+    const s = freshState(); const x = DY.session.start(s, 60, t0); eq(x.source, 'manual'); const t = bet(s, 'x', null, null, { sessionId: x.id });
+    DY.session.stop(s, t0 + M); eq(DY.session.tick(s, t0 + M).due.length, 1); eq(t.status, 'open');
+  });
+
+  // ---------- extend and repeat ----------
+  test('extending costs half the loss and sets new odds', () => {
+    const s = freshState(); const t = bet(s, 'x', t0 + H, 60), lose = t.bet.lose, p = t.bet.p;
+    const paid = TK.extend(s, t, 0.5, t0 + 5 * H, t0 + 30 * M); near(paid, lose / 2); near(s.user.elo, 1200 - lose / 2);
+    ok(t.bet.p > p); eq(t.status, 'open'); eq(t.deadline, t0 + 5 * H); near(DY.tree.find(s.tree, ['Work', 'Coding']).n, 0);
+    const d = DY.elo.resolve(s, t, 1, null, t0 + H); near(t.eloDelta, d - paid);
+  });
+  test('extending needs a later deadline and time left', () => {
+    const s = freshState(); const t = bet(s, 'x', t0 + H); let n = 0;
+    try { TK.extend(s, t, 0, t0 + H, t0); } catch (e) { n++; } try { TK.extend(s, t, 0, t0 + 5 * H, t0 + 2 * H); } catch (e) { n++; } eq(n, 2); eq(s.user.elo, 1200);
+  });
+  test('new attempt: progress helps, standing still hurts', () => {
+    const go = (prog) => { const s = freshState(); const t = bet(s, 'x', t0 + H, 60); t.timer.spentMs = 40 * M; DY.elo.resolve(s, t, 0, 40, t0 + H);
+      const base = DY.elo.computeBet(s, { path: t.path, estimateMin: 60, end: t0 + 2 * H }, t0 + H).p; return { s, t, base, n: TK.retry(s, t, prog, t0 + 2 * H, t0 + H) }; };
+    const none = go(0), half = go(0.5), most = go(0.75);
+    ok(none.n.bet.p < none.base, 'stuck'); ok(half.n.bet.p > half.base); ok(most.n.bet.p > half.n.bet.p); ok(most.n.bet.win < none.n.bet.win);
+    eq(half.n.prevId, half.t.id); near(half.n.carriedMin, 40); near(TK.total(half.n, t0 + H), 40); eq(TK.attempts(half.s, half.t).length, 2);
+    let threw = false; try { TK.retry(half.s, half.t, 0, t0 + 3 * H, t0 + H); } catch (e) { threw = true; } ok(threw, 'one successor');
+  });
+
+  // ---------- steps ----------
+  test('steps share an extra half stake, the parent keeps its own', () => {
+    const s = freshState(); const t = bet(s, 'Post', t0 + 10 * H, 120), k = t.bet.k;
+    const st = TK.split(s, t, DY.parseSteps('- outline ~30m\n2. draft in 2 hours\n\nedit', s, NOW), t0);
+    eq(st.map((x) => x.title), ['Outline', 'Draft', 'Edit']); eq(st.map((x) => x.path.join('/')), Array(3).fill('Work/Coding')); near(t.bet.k, k);
+    near(st.reduce((a, x) => a + x.bet.k, 0), k / 2); eq(st[1].deadline, t0 + 2 * H); eq(st[2].deadline, t.deadline); eq(st[0].estimateMin, 30);
+    DY.elo.resolve(s, st[0], 1, null, t0); eq(TK.progress(s, t), { done: 1, total: 3, open: 2 }); near(s.user.games, 1 / 6);
+    TK.split(s, t, [{ title: 'Publish' }], t0); near(TK.steps(s, t.id).reduce((a, x) => a + x.bet.weight, 0), 0.5);
+  });
+  test('steps can be split again and cannot outlast the parent', () => {
+    const s = freshState(); const t = bet(s, 'Post', t0 + 5 * H);
+    const [a] = TK.split(s, t, [{ title: 'A', end: t0 + 50 * H }], t0); eq(a.deadline, t0 + 5 * H);
+    const subs = TK.split(s, a, [{ title: 'A1' }, { title: 'A2' }], t0); near(subs[0].bet.weight, 0.125); eq(TK.kin(s, a.id).size, 4);
+  });
+  test('a parent is not counted twice as competing work', () => {
+    const s = freshState(); const t = bet(s, 'Post', t0 + 3 * H, 60);
+    const load = () => DY.elo.computeBet(s, { path: ['Work'], estimateMin: 30, end: t0 + 5 * H }, t0, TK.others(s, t0)).basis.load;
+    const before = load(); const st = TK.split(s, t, [{ title: 'A', estimateMin: 30 }, { title: 'B', estimateMin: 30 }], t0);
+    near(load(), before); ok(!st[0].bet.basis.competing.includes('Post')); eq(st[0].bet.basis.competing, ['B']);
+  });
+  test('steps of a lost bet carry the whole stake and follow a new attempt', () => {
+    const s = freshState(); const t = bet(s, 'Post', t0 + H); DY.elo.resolve(s, t, 0, null, t0 + H);
+    const st = TK.split(s, t, [{ title: 'A' }, { title: 'B' }], t0 + H, t0 + 4 * H); near(st[0].bet.weight, 0.5); eq(st[0].deadline, t0 + 4 * H);
+    const n = TK.retry(s, t, 0.25, t0 + 5 * H, t0 + H); eq(TK.steps(s, n.id).length, 2); eq(TK.steps(s, t.id).length, 0);
+  });
+  test('upgrade from v2 keeps the stakes of open bets', () => {
+    const s = freshState(); s.version = 2; delete s.user.skill; s.user.elo = 1150;
+    s.tasks = [{ id: 'a', title: 'x', path: ['Work'], estimateMin: 30, deadline: t0 + H, sessionId: null, createdAt: t0, status: 'open', timer: { spentMs: 0, since: null }, bet: { p: 0.2, k: 40, rTask: 1, rUser: 1, basis: {} } }];
+    const u = DY.store.importJSON(JSON.stringify(s)); eq([u.version, u.user.elo, u.user.skill], [3, 1150, 1150]); near(DY.elo.lossOf(u.tasks[0].bet), 8);
+    near(DY.elo.resolve(u, u.tasks[0], 0, null, t0), -8);
   });
 
   if (DY.hierarchy) results.push(...DY.hierarchy.run(DY.hierarchy.dev), ...DY.hierarchy.run(DY.hierarchy.heldout));

@@ -1,7 +1,7 @@
 /* Wiring: state, events, dialogs, ticking. */
 (function (DY) {
   const $ = (s) => document.querySelector(s);
-  const D = DY.dates, T = DY.tree, U = DY.ui;
+  const D = DY.dates, T = DY.tree, U = DY.ui, K = DY.tasks;
   const MIN = 60000;
 
   let state = DY.store.load();
@@ -51,23 +51,21 @@
     renderComposer();
   }
 
-  function openAsOthers(now) {
-    return state.tasks.filter((t) => t.status === 'open').map((t) => ({
-      title: t.title, path: t.path, estimateMin: t.estimateMin, end: DY.session.taskEnd(state, t), spentMin: DY.elo.spentMin(t, now),
-    }));
-  }
-
   function computeCards() {
     const now = new Date();
     const a = ui.analysis;
     ui.eff = a ? a.drafts.map((d, i) => DY.finalize(d, ui.ov[i], state, now)) : [];
-    const open = openAsOthers(now.getTime());
+    const open = K.others(state, now.getTime());
     ui.eff.forEach((e, i) => {
       e.bet = null;
       if (!e.ready) return;
       // parallel: the other ready drafts in this batch compete for the same time
       const batch = ui.eff.filter((x, j) => j !== i && x.ready).map((x) => ({ title: x.title, path: x.path, estimateMin: x.estimateMin, end: x.end }));
       e.bet = DY.elo.computeBet(state, { title: e.title, path: e.path, estimateMin: e.estimateMin, end: e.end }, now.getTime(), open.concat(batch));
+      const text = (ui.ov[i] || {}).steps;
+      const specs = text ? DY.parseSteps(text, state, now) : [];
+      e.steps = specs.length ? K.priceSteps(state, { path: e.path, bet: { weight: 1 } }, specs, now.getTime(), e.end) : null;
+      if (e.steps && e.steps.some((s) => !s.bet)) { e.ready = false; e.missing.push('future'); }
     });
   }
 
@@ -124,17 +122,23 @@
     const path = T.canonical(state.tree, e.path);
     T.ensurePath(state.tree, path);
     const learned = DY.cat.learn(state, e.title, path);
-    const sess = e.deadline ? null : DY.session.active(state, now);
-    state.tasks.push({
-      id: DY.store.uid(), raw: e.raw.trim(), title: e.title, path, estimateMin: e.estimateMin,
+    const sess = e.deadline ? null : DY.session.active(state, now) || DY.session.start(state, e.newSessionMin, now);
+    const t = K.create(state, {
+      raw: e.raw.trim(), title: e.title, path, estimateMin: e.estimateMin || null,
       deadline: e.deadline ? e.deadline.getTime() : null, sessionId: sess ? sess.id : null,
-      createdAt: now, status: 'open', learned: learned.map(({ id, t, label }) => ({ id, t, label })), timer: { spentMs: 0, since: null },
-      bet: { p: e.bet.p, rTask: e.bet.rTask, rUser: e.bet.rUser, k: e.bet.k, basis: e.bet.basis },
-    });
+      learned: learned.map(({ id, t: tok, label }) => ({ id, t: tok, label })), bet: e.bet,
+    }, now);
+    if (e.steps) K.split(state, t, DY.parseSteps(ui.ov[i].steps, state, new Date(now)), now);
     return { e, learned, path };
   }
 
-  function place(indices) {
+  /** Read the sentence again first: "in 25 minutes" and sessions count from this moment, not from when you typed. */
+  async function place(indices) {
+    const shown = ui.eff.map((e) => e.end);
+    await reanalyze();
+    if (ui.eff.length !== shown.length) return;
+    const moved = indices.some((i) => !ui.eff[i].ready || Math.abs(ui.eff[i].end - shown[i]) > 60 * MIN);
+    if (moved) return toast('The deadline passed while you were deciding. Check the new one.', 4000);
     const now = Date.now();
     const placed = indices.map((i) => placeOne(i, now)).filter(Boolean);
     if (!placed.length) return;
@@ -375,16 +379,22 @@
       case 'toggle-dl': ui.dlOpen[i] = !ui.dlOpen[i]; return renderComposer();
       case 'set-dl': {
         let dl = null;
-        if (b.dataset.in) dl = now.getTime() + +b.dataset.in * MIN;
+        ov(i).sessionMin = null;
+        if (b.dataset.in) dl = { in: +b.dataset.in };
         else if (b.dataset.eod) dl = D.at(D.addDays(now, +b.dataset.eod), 23, 59).getTime();
         ov(i).deadline = dl;
         ui.dlOpen[i] = false;
         return refreshCards();
       }
-      case 'start-session': {
-        DY.session.start(state, +b.dataset.min, Date.now());
-        commit();
+      case 'set-session': {     // one session for every card that has no deadline yet
+        ui.eff.forEach((e, j) => { if (!e.deadline) { ov(j).sessionMin = +b.dataset.min; ui.dlOpen[j] = false; } });
         return refreshCards();
+      }
+      case 'split-draft': {
+        const e = ui.eff[i];
+        const text = await askSteps({ title: e.title, path: e.path, estimateMin: e.estimateMin, bet: { weight: 1 } }, () => e.end, (ov(i).steps || ''), 'Use these steps', true);
+        if (text != null) { ov(i).steps = text; refreshCards(); }
+        return;
       }
       case 'why': ui.why[i] = !ui.why[i]; return renderComposer();
       case 'place': return place([i]);
@@ -396,6 +406,164 @@
   // ---------- bet actions ----------
   const task = (id) => state.tasks.find((t) => t.id === id);
 
+  function lose(t, reason) {
+    const now = Date.now();
+    return DY.elo.resolve(state, t, 0, K.total(t, now) || null, now, reason);
+  }
+
+  async function finish(t) {
+    const now = Date.now();
+    const openSteps = K.steps(state, t.id).filter((s) => s.status === 'open' && !K.isDue(state, s, now));
+    if (openSteps.length && !(await askConfirm('Finish everything?', 'All done',
+      `${openSteps.length} open step${openSteps.length > 1 ? 's' : ''} of “${t.title}” will count as done too.`))) return;
+    let actual = K.total(t, now);
+    if (actual < 1) actual = null;
+    if (actual == null && t.estimateMin) {       // no estimate, no question
+      const opts = [0.5, 1, 1.5, 2].map((f) => Math.max(5, Math.round(t.estimateMin * f / 5) * 5))
+        .filter((v, k, a) => a.indexOf(v) === k).map((v) => ({ label: D.fmtDur(v), value: v }));
+      opts.push({ label: 'Custom…', value: 'custom' }, { label: 'Skip', value: 'skip' });
+      let v = await askChoice('Nice. How long did it take?', opts, `You estimated ${D.fmtDur(t.estimateMin)}. This teaches me your real pace.`);
+      if (v === null) return;
+      if (v === 'custom') v = parseDur(await askText('How long did it take?', '', '40m, 1.5h', 'Duration'));
+      actual = typeof v === 'number' ? v : null;
+    }
+    if (t.status !== 'open') return;
+    const winSteps = (p) => K.steps(state, p.id).forEach((s) => {
+      winSteps(s);
+      if (s.status === 'open' && !K.isDue(state, s, now)) { const m = K.total(s, now); extra += DY.elo.resolve(state, s, 1, m >= 1 ? m : null, now, 'done'); }
+    });
+    let extra = 0;
+    winSteps(t);
+    const delta = DY.elo.resolve(state, t, 1, actual, now, 'done') + extra;
+    toast(`${t.bonus ? 'Good planning: +25%.' : t.bet.p < 0.5 ? `You beat my ${U.pct(t.bet.p)} bet.` : 'As I expected.'} ${U.signed(delta)} Elo.`);
+    commit();
+    const parent = K.byId(state, t.parentId);
+    if (!parent || parent.status !== 'open' || K.isDue(state, parent, now)) return;
+    const g = K.progress(state, parent);
+    if (g.done === g.total && await askConfirm(`Is “${parent.title}” done too?`, 'Yes, done', 'That was its last step.')) return finish(parent);
+  }
+
+  // ---------- replanning ----------
+  const whenChips = (sel, session) => [['in 30m', 'in:30'], ['in 1h', 'in:60'], ['in 2h', 'in:120'], ['today', 'eod:0'], ['tomorrow', 'eod:1'], ['in a week', 'eod:7']]
+    .concat(session ? [['this session', 'session']] : [])
+    .map(([l, v]) => `<button type="button" class="chip ${sel === v ? 'on' : ''}" data-act="when" data-v="${v}" aria-pressed="${sel === v}">${l}</button>`).join('');
+  /** Resolve a picked or typed deadline at this moment. */
+  function whenEnd(sel, text, now) {
+    if (text) return DY.parseWhen(text, state, new Date(now));
+    if (!sel) return null;
+    if (sel === 'session') return DY.session.activeEnd(state, now);
+    const [kind, n] = sel.split(':');
+    return kind === 'in' ? now + n * MIN : D.at(D.addDays(new Date(now), +n), 23, 59).getTime();
+  }
+
+  /** mode: extend (before the deadline) | continue (time is up) | repeat (already lost). */
+  function replan(t, mode) {
+    const g = K.progress(state, t);
+    const known = Math.max(t.base ? t.base.progress : 0, g.total ? g.done / g.total : 0);
+    let prog = Math.min(0.75, Math.floor(known * 4) / 4), sel = null, typed = '';
+    const cost = mode === 'extend' ? K.extendCost(t) : mode === 'continue' ? DY.elo.lossOf(t.bet) : 0;
+    const why = { extend: `Moving the deadline now costs ${Math.round(cost)} Elo, half of losing.`, continue: `This attempt is lost: −${Math.round(cost)} Elo. Then a new bet starts.`, repeat: 'A new bet on the same task. Your tracked time carries over.' }[mode];
+    const allowSession = mode !== 'extend' && !!DY.session.active(state);
+    const draw = () => {
+      const now = Date.now(), end = whenEnd(sel, typed, now), old = DY.session.taskEnd(state, t);
+      const bad = !end ? (typed ? "I can't read that deadline." : 'Pick a deadline to see my odds.') : end <= now ? 'That time has passed.' : mode === 'extend' && end <= old ? `It's already due ${D.fmtWhen(old, new Date(now))}. Pick something later.` : '';
+      el.dlg.querySelector('.rp-prog').innerHTML = [0, 0.25, 0.5, 0.75].map((v) => `<button type="button" class="chip ${prog === v ? 'on' : ''}" data-act="prog" data-v="${v}" aria-pressed="${prog === v}">${v ? U.pct(v) : 'Nothing yet'}</button>`).join('');
+      el.dlg.querySelector('.rp-when').innerHTML = whenChips(typed ? null : sel, allowSession);
+      el.dlg.querySelector('.rp-odds').innerHTML = bad ? `<div class="betbox pending">${U.esc(bad)}</div>` : U.odds(K.replanBet(state, t, prog, end, now));
+      el.dlg.querySelector('[data-act=ok]').disabled = !!bad;
+    };
+    dialog(head(mode === 'extend' ? 'Extend the deadline' : mode === 'continue' ? 'Continue this task' : 'Try again') +
+      `<div class="muted">“${U.esc(t.title)}”. ${U.esc(why)}</div>
+      <div class="dlg-body"><div><div class="ask-h">How far did you get?</div><div class="grid-chips rp-prog"></div></div>
+        <div><div class="ask-h">New deadline</div><div class="grid-chips rp-when"></div>${U.field('Or type one', 'id="rp-text" autocapitalize="off"', '', 'fri 5pm, in 3 hours')}</div>
+        <div class="rp-odds" aria-live="polite"></div></div>
+      <div class="actions"><button type="button" class="btn text" data-act="close">Cancel</button>
+        <button type="button" class="btn filled" data-act="ok">${mode === 'extend' ? `Extend for ${Math.round(cost)}` : 'Take the bet'}</button></div>`,
+      (act, b) => {
+        if (act === 'prog') prog = +b.dataset.v;
+        else if (act === 'when') { sel = b.dataset.v; typed = ''; el.dlg.querySelector('#rp-text').value = ''; }
+        else if (act === 'ok') {
+          const now = Date.now(), end = whenEnd(sel, typed, now);
+          try {
+            if (mode === 'extend') K.extend(state, t, prog, end, now);
+            else {
+              if (!end || end <= now) throw new Error('Pick a deadline in the future');
+              if (t.status === 'open') lose(t, 'continued');
+              const sess = sel === 'session' && !typed ? DY.session.active(state, now) : null;
+              K.retry(state, t, prog, end, now, sess ? sess.id : null);
+            }
+          } catch (err) { toast(err.message); return draw(); }
+          closeDialog();
+          toast(mode === 'extend' ? `Extended. −${Math.round(cost)} Elo.` : cost ? `−${Math.round(cost)} Elo. New bet placed, go.` : 'New bet placed, go.', 3500);
+          setTab('bets');
+          return commit();
+        }
+        draw();
+      },
+      (ev) => { if (ev.target.id === 'rp-text') { typed = ev.target.value.trim(); draw(); } });
+    draw();
+  }
+
+  /**
+   * One step per line. parentEnd(): deadline of a live parent, or null: then steps need their own.
+   * Resolves to the text, or { text, end } when the parent is lost. optional: an empty list is fine (removes the steps).
+   */
+  function askSteps(parent, parentEnd, text, okLabel, optional, note) {
+    return new Promise((resolve) => {
+      let sel = null, typed = '', done = false;
+      const needEnd = parentEnd() == null;
+      const finishWith = (v) => { if (done) return; done = true; closeDialog(); resolve(v); };
+      const area = () => el.dlg.querySelector('#steps');
+      const priced = () => {
+        const now = Date.now();
+        return K.priceSteps(state, parent, DY.parseSteps(area().value, state, new Date(now)), now, parentEnd(), needEnd ? whenEnd(sel, typed, now) : null);
+      };
+      const draw = () => {
+        const list = priced();
+        if (needEnd) el.dlg.querySelector('.rp-when').innerHTML = whenChips(typed ? null : sel, false);
+        el.dlg.querySelector('.rp-odds').innerHTML = list.length ? U.stepList(list, new Date()) : '';
+        el.dlg.querySelector('[data-act=ok]').disabled = !(list.length ? list.every((s) => s.bet) : optional && text);
+      };
+      const half = parent.estimateMin ? ` ~${Math.max(5, Math.round(parent.estimateMin / 2))}m` : '';
+      dialog(head('Split into steps') +
+        `<div class="muted">${U.esc(note || `Steps of “${parent.title}” share an extra half stake. The main bet stays as it is.`)}</div>
+        <div class="dlg-body"><label class="tf area"><textarea id="steps" rows="4" placeholder=" " spellcheck="false">${U.esc(text)}</textarea><span>One step per line, like “outline by 5pm ~30m”</span></label>
+          <div class="grid-chips"><button type="button" class="chip" data-act="halves">Halves</button></div>
+          ${needEnd ? `<div><div class="ask-h">Deadline for steps without one</div><div class="grid-chips rp-when"></div>${U.field('Or type one', 'id="rp-text" autocapitalize="off"', '', 'fri 5pm, in 3 hours')}</div>` : ''}
+          <div class="rp-odds" aria-live="polite"></div></div>
+        <div class="actions"><button type="button" class="btn text" data-act="close">Cancel</button>
+          <button type="button" class="btn filled" data-act="ok">${U.esc(okLabel)}</button></div>`,
+        (act, b) => {
+          if (act === 'halves') area().value = [`${parent.title}, first half${half}`, `${parent.title}, second half${half}`].join('\n');
+          else if (act === 'when') { sel = b.dataset.v; typed = ''; el.dlg.querySelector('#rp-text').value = ''; }
+          else if (act === 'ok') return finishWith(needEnd ? { text: area().value, end: () => whenEnd(sel, typed, Date.now()) } : area().value);
+          draw();
+        },
+        (ev) => { if (ev.target.id === 'rp-text') typed = ev.target.value.trim(); draw(); }, () => finishWith(null));
+      draw();
+      if (!matchMedia('(pointer: coarse)').matches) setTimeout(() => area() && area().focus(), 30);
+    });
+  }
+
+  async function splitTask(t) {
+    const due = K.isDue(state, t, Date.now()), live = t.status === 'open' && !due;
+    const note = live ? null : (due ? `This attempt is lost: −${Math.round(DY.elo.lossOf(t.bet))} Elo. ` : '') + `The steps of “${t.title}” share one full stake.`;
+    // a due parent is priced as already lost
+    const parentEnd = () => (live ? DY.session.taskEnd(state, t) : null);
+    const r = await askSteps(t, parentEnd, '', 'Bet on the steps', false, note);
+    if (!r) return;
+    const now = Date.now();
+    try {
+      const specs = DY.parseSteps(live ? r : r.text, state, new Date(now)), end = live ? null : r.end();
+      if (!live && specs.some((s) => !((s.end || end) > now))) throw new Error('Every step needs a deadline in the future');
+      if (t.status === 'open' && !live) lose(t, 'continued');
+      const made = K.split(state, t, specs, now, end);
+      toast(`${made.length} step${made.length > 1 ? 's' : ''} added.`);
+    } catch (err) { toast(err.message, 4000); }
+    setTab('bets');
+    commit();
+  }
+
   async function onViewAct(act, b) {
     const t = b.dataset.id ? task(b.dataset.id) : null;
     const now = Date.now();
@@ -405,29 +573,16 @@
         if (t.timer.since) { t.timer.spentMs += now - t.timer.since; t.timer.since = null; } else t.timer.since = now;
         return commit();
       }
-      case 'done': {
-        let actual = DY.elo.spentMin(t, now);
-        if (actual < 1) {
-          const est = t.estimateMin;
-          const opts = [0.5, 1, 1.5, 2].map((f) => Math.max(5, Math.round(est * f / 5) * 5))
-            .filter((v, k, a) => a.indexOf(v) === k).map((v) => ({ label: D.fmtDur(v), value: v }));
-          opts.push({ label: 'Custom…', value: 'custom' }, { label: 'Skip', value: 'skip' });
-          let v = await askChoice('Nice. How long did it take?', opts, `You estimated ${D.fmtDur(est)}. This teaches me your real pace.`);
-          if (v === null) return;
-          if (v === 'custom') v = parseDur(await askText('How long did it take?', '', '40m, 1.5h', 'Duration'));
-          actual = typeof v === 'number' ? v : null;
-        }
-        if (!task(t.id) || t.status !== 'open') return;
-        const delta = DY.elo.resolve(state, t, 1, actual, Date.now(), 'done');
-        toast(t.bet.p < 0.5 ? `You beat my ${U.pct(t.bet.p)} bet. ${U.signed(delta)} Elo.` : `As I expected. ${U.signed(delta)} Elo.`);
-        return commit();
-      }
+      case 'done': return finish(t);
       case 'giveup': {
-        if (!(await askConfirm('Give up this bet?', 'Give up', `“${t.title}” costs you ${Math.round(t.bet.k * t.bet.p)} Elo.`))) return;
-        const delta = DY.elo.resolve(state, t, 0, DY.elo.spentMin(t, Date.now()) || null, Date.now(), 'gave up');
-        toast(`I called it. ${U.signed(delta)} Elo.`);
+        if (!(await askConfirm('Give up this bet?', 'Give up', `“${t.title}” costs you ${Math.round(DY.elo.lossOf(t.bet))} Elo.`))) return;
+        if (t.status !== 'open') return;
+        const delta = lose(t, 'gave up');
+        toast(`I called it. ${U.signed(delta)} Elo. You can repeat or split it from History.`, 4000);
         return commit();
       }
+      case 'extend': case 'continue': case 'repeat': return replan(t, act);
+      case 'split': return splitTask(t);
       case 'cancel': {
         if (now - t.createdAt > 5 * MIN) { toast('Too late to cancel. Finish it or give up.'); return renderAll(); }
         t.status = 'cancelled';
@@ -523,10 +678,11 @@
     const s = DY.session.active(state);
     if (s) {
       const n = state.tasks.filter((t) => t.status === 'open' && !t.deadline && t.sessionId === s.id).length;
-      if (!(await askConfirm('End the session now?', 'End session', n ? `${n} open session bet${n > 1 ? 's' : ''} will be lost.` : ''))) return;
+      if (!(await askConfirm('End the session now?', 'End session', n ? `I'll ask you about ${n} open session bet${n > 1 ? 's' : ''}.` : ''))) return;
       DY.session.stop(state, Date.now());
-      const lost = DY.session.tick(state, Date.now());
-      if (lost.length) toast(`Session over. Lost ${lost.length} bet${lost.length > 1 ? 's' : ''}.`);
+      const { due } = DY.session.tick(state, Date.now());
+      toast(due.length ? `Session over. How did ${due.length === 1 ? 'the bet' : `the ${due.length} bets`} go?` : 'Session over.');
+      if (due.length) setTab('bets');
       commit();
       return refreshCards();
     }
@@ -568,6 +724,7 @@
 
   function liveTick() {
     const now = Date.now();
+    if ([...document.querySelectorAll('[data-left]')].some((n) => +n.dataset.end <= now)) slowTick();
     document.querySelectorAll('[data-left]').forEach((n) => {
       const left = +n.dataset.end - now;
       n.textContent = D.fmtLeft(left) + (n.closest('#session-pill') ? '' : ' left');
@@ -578,17 +735,16 @@
     });
     document.querySelectorAll('[data-timer]').forEach((n) => {
       const t = task(n.dataset.timer);
-      if (t) n.textContent = D.clock(DY.elo.spentMin(t, now) * MIN);
+      if (t) n.textContent = D.clock(K.total(t, now) * MIN);
     });
   }
 
   function slowTick() {
-    const expired = DY.session.tick(state, Date.now());
-    if (expired.length) {
-      toast(expired.length === 1 ? `Time's up on "${expired[0].title}". I win this one.` : `${expired.length} bets expired.`, 4000);
-      commit();
-    }
-    if (ui.analysis) refreshCards();
+    const { due, lost, changed } = DY.session.tick(state, Date.now());
+    if (due.length) toast(due.length === 1 ? `Time's up on “${due[0].title}”. Did you make it?` : `Time's up on ${due.length} bets. Did you make them?`, 4000);
+    else if (lost.length) toast(lost.length === 1 ? `No answer on “${lost[0].title}”, so I win that one.` : `No answer on ${lost.length} bets, so I win them.`, 4000);
+    if (changed) commit();
+    if (ui.analysis) reanalyze();     // relative deadlines keep moving until you bet
   }
 
   // ---------- layout: keep the dock above the on-screen keyboard ----------
