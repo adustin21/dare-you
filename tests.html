@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dare You · tests</title>
+  <style>
+    body { font: 14px/1.5 system-ui, sans-serif; margin: 16px; }
+    .ok { color: #2a9d6f; } .fail { color: #d63a4a; font-weight: 600; }
+    li { margin: 2px 0; }
+  </style>
+</head>
+<body>
+  <h1 id="sum">Running…</h1>
+  <ul id="out"></ul>
+  <script src="js/store.js"></script>
+  <script src="js/dates.js"></script>
+  <script src="js/tree.js"></script>
+  <script src="js/elo.js"></script>
+  <script src="js/session.js"></script>
+  <script src="js/parser.js"></script>
+  <script src="js/phrase.js"></script>
+  <script src="js/categorizer.js"></script>
+  <script src="js/analyze.js"></script>
+  <script src="tests-hierarchy.js"></script>
+  <script src="tests.js"></script>
+  <script>
+    const r = DY.testResults, failed = r.filter((x) => !x.ok);
+    document.getElementById('sum').textContent = `${r.length - failed.length}/${r.length} passed`;
+    document.getElementById('sum').className = failed.length ? 'fail' : 'ok';
+    document.getElementById('out').innerHTML = failed.concat(r.filter((x) => x.ok)).map((x) =>
+      `<li class="${x.ok ? 'ok' : 'fail'}">${x.ok ? '✓' : '✗'} ${x.name}${x.msg ? ' — ' + x.msg : ''}</li>`).join('');
+  </script>
+</body>
+</html>
