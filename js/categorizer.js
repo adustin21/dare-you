@@ -25,7 +25,10 @@
 
   function addTags(state, path, words, w) {
     const node = T.ensurePath(state.tree, path);
-    for (const { t, label } of words.flatMap((x) => P.tokens(x))) bump(node, t, label, w || 3);
+    for (const { t, label } of words.flatMap((x) => P.tokens(x))) {
+      bump(node, t, label, w || 3);
+      if (node.tags[t]) node.tags[t].label = label;      // typed by you: your spelling wins
+    }
   }
   function removeTag(state, path, tok) {
     const node = T.find(state.tree, path);

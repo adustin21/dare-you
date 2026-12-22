@@ -56,11 +56,16 @@
   }
   const plural = (w) => (/s$/i.test(w) ? w : /[^aeiou]y$/i.test(w) ? w.slice(0, -1) + 'ies' : /(?:x|z|ch|sh)$/i.test(w) ? w + 'es' : w + 's');
 
+  /** First letter up, but keep names like "iOS" and "macOS". */
+  function capital(s) {
+    s = String(s).trim();
+    return /^[a-z]+[A-Z]/.test(s) ? s : s.charAt(0).toUpperCase() + s.slice(1);
+  }
+
   /** Category name as we'd write it: "df posts" -> "DF posts". */
   function pretty(name) {
     const ws = String(name).trim().replace(/\s+/g, ' ').split(' ').map((w) => (/^[a-z]+$/.test(w) && isAcr(w) ? w.toUpperCase() : w));
-    const s = ws.join(' ');
-    return /^[a-z][A-Z]/.test(s) ? s : s.charAt(0).toUpperCase() + s.slice(1);   // keep "iOS"
+    return capital(ws.join(' '));
   }
 
   /** Typed path: "studies / df posts > paragraph" -> ["Studies", "DF posts", "Paragraph"] */
@@ -181,5 +186,5 @@
 
   const KNOWN = new Set([...VERBS.split(' '), ...DY.parser.VERBS]);
 
-  DY.phrase = { parse, stem, tokens, pretty, splitPath, KNOWN };
+  DY.phrase = { parse, stem, tokens, capital, pretty, splitPath, KNOWN };
 })(window.DY);

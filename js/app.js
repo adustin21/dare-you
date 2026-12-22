@@ -273,7 +273,7 @@
       const input = () => el.dlg.querySelector('#cat-q');
       const render = () => {
         el.dlg.querySelector('.dlg-body').innerHTML = body();
-        input().placeholder = level.length ? `Inside ${level[level.length - 1]}` : 'studies / df posts';
+        input().placeholder = level.length ? `Inside ${level[level.length - 1]}` : 'Category / Subcategory';
       };
       const setQuery = (v) => { q = v; input().value = v; render(); };
 
@@ -302,7 +302,9 @@
 
   function wizard() {
     const areas = new Set(state.tree.children.map((c) => c.name));
-    const picks = [...new Set([...areas, ...AREAS])];
+    const picks = [...areas];
+    const same = (a) => picks.find((x) => T.norm(x) === T.norm(a));   // "work" is the "Work" already listed
+    AREAS.forEach((a) => { if (!same(a)) picks.push(a); });
     const detail = {};       // area -> { subs, words }
     const skip = () => { state.onboarded = true; commit(); };
 
@@ -310,12 +312,18 @@
       dialog(head('What do you bet on?') +
         `<div class="muted">Pick the big areas of your life. Two or three is plenty, you can change everything later.</div>
         <div class="dlg-body"><div class="grid-chips">${picks.map((a) => `<button type="button" class="chip ${areas.has(a) ? 'on' : ''}" data-act="area" data-v="${U.esc(a)}" aria-pressed="${areas.has(a)}">${U.esc(a)}</button>`).join('')}</div>
-        <form>${U.field('Add your own', 'name="v" enterkeyhint="done"', '', 'Music, Volunteering')}</form></div>
+        <form>${U.field('Add your own', 'name="v" enterkeyhint="done"', '', 'One area, Another area')}</form></div>
         <div class="actions"><button type="button" class="btn text" data-act="close">Skip</button>
           <button type="button" class="btn filled" data-act="next">Next</button></div>`,
         (act, b) => {
           const typed = el.dlg.querySelector('input').value;
-          const absorb = () => byComma(typed).map(DY.phrase.pretty).forEach((a) => { if (T.norm(a)) { areas.add(a); if (!picks.includes(a)) picks.push(a); } });
+          const absorb = () => byComma(typed).map(DY.phrase.splitPath).forEach(([a, ...inside]) => {
+            if (!a) return;
+            if (!same(a)) picks.push(a);
+            areas.add(same(a));
+            const d = detail[same(a)] = detail[same(a)] || {};
+            if (inside.length) d.subs = byComma(d.subs).concat(inside.join(' / ')).join(', ');    // "Work / Coding"
+          });
           if (act === 'area') { const v = b.dataset.v; areas.has(v) ? areas.delete(v) : areas.add(v); b.classList.toggle('on'); b.setAttribute('aria-pressed', areas.has(v)); }
           else if (act === 'submit') { absorb(); stepAreas(); }
           else if (act === 'next') { absorb(); if (areas.size) stepDetails(); else toast('Pick at least one area, or skip.'); }
@@ -330,8 +338,8 @@
       dialog(head('What goes inside?') +
         `<div class="muted">All optional. Commas separate, / goes deeper. “Also known as” is how you refer to it in a sentence.</div>
         <div class="dlg-body">${[...areas].map((a) => `<div class="ask"><div class="ask-h">${U.esc(a)}</div>
-          ${U.field('Subcategories', `data-area="${U.esc(a)}" data-field="subs"`, (detail[a] || {}).subs, 'DF posts / Drafts, Thesis')}
-          ${U.field('Also known as', `data-area="${U.esc(a)}" data-field="words"`, (detail[a] || {}).words, 'DC, uni')}</div>`).join('')}</div>
+          ${U.field('Subcategories', `data-area="${U.esc(a)}" data-field="subs"`, (detail[a] || {}).subs, 'Topic, Project / Part')}
+          ${U.field('Also known as', `data-area="${U.esc(a)}" data-field="words"`, (detail[a] || {}).words, 'Short name, Nickname')}</div>`).join('')}</div>
         <div class="actions"><button type="button" class="btn text" data-act="back">Back</button>
           <button type="button" class="btn filled" data-act="finish">Done</button></div>`,
         (act) => {
@@ -515,7 +523,6 @@
   }
 
   const durText = (m) => (!m ? '' : m < 60 ? `${m}m` : m % 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m / 60}h`);
-  const capital = (s) => { s = s.trim(); return s.charAt(0).toUpperCase() + s.slice(1); };
 
   /**
    * Edit the steps of a draft or a task: a name and a time per step.
@@ -535,7 +542,7 @@
       const used = (r) => !r.removed && (r.id || r.title.trim() || r.time.trim());
       const endAt = () => (o.live ? null : whenEnd(sel, typed, Date.now()) || (sel || typed ? null : o.end || null));
 
-      const read = () => rows.filter(used).map((r) => ({ id: r.id, title: capital(r.title), estimateMin: r.time.trim() ? parseDur(r.time) : null, path: r.path, bad: !!r.time.trim() && !parseDur(r.time), src: r }));
+      const read = () => rows.filter(used).map((r) => ({ id: r.id, title: DY.phrase.capital(r.title), estimateMin: r.time.trim() ? parseDur(r.time) : null, path: r.path, bad: !!r.time.trim() && !parseDur(r.time), src: r }));
       const update = () => {
         const now = Date.now(), list = read(), liveEnd = o.live ? o.live() : null, end = endAt();
         const b = K.budget(state, parent, list, now, liveEnd || end);
@@ -676,8 +683,8 @@
       case 'node-menu': return nodeMenu(U.readPath(b.dataset.path));
       case 'wizard': return wizard();
       case 'add-root': {
-        const names = await askText('New category', '', 'Writing / Blog, Music');
-        byComma(names).forEach((x) => T.ensurePath(state.tree, DY.phrase.splitPath(x)));
+        const names = await askText('New category', '', 'Category, Category / Subcategory');
+        if (names) addCategories(names, []);
         return commit();
       }
       case 'export': {
@@ -710,7 +717,7 @@
           `<div class="muted">Words that point here. Tap one to forget it.</div>
           <div class="dlg-body"><div class="cloud">${tags.map((x) => `<button type="button" class="chip" data-act="untag" data-t="${U.esc(x.t)}" aria-label="Forget ${U.esc(x.label)}"
               style="font-size:${(13 + 6 * x.n / max).toFixed(1)}px">${U.esc(x.label)}${DY.icon('close')}</button>`).join('') || '<small>None yet. I learn them from your bets.</small>'}</div>
-          <form class="inline">${U.field('Add words', 'name="v" enterkeyhint="done"', '', 'DC, uni')}<button class="btn">Add</button></form>
+          <form class="inline">${U.field('Add words', 'name="v" enterkeyhint="done"', '', 'Short name, Nickname')}<button class="btn">Add</button></form>
           <div class="grid-chips">${[['add', 'Add subcategory'], ['rename', 'Rename'], ['move', 'Move under…'], ['merge', 'Merge into…'], ['delete', 'Delete']]
             .map(([v, l]) => `<button type="button" class="chip" data-act="do" data-v="${v}">${l}</button>`).join('')}</div></div>`,
           (act, b) => {
@@ -723,26 +730,67 @@
     });
   }
 
+  /** names: "A, B / C". Says so when there was nothing new to add. */
+  function addCategories(names, parent) {
+    const paths = byComma(names).map((x) => DY.phrase.splitPath(x)).filter((p) => p.length).map((p) => parent.concat(p));
+    if (!paths.length) return toast('Use at least one letter or number in the name.');
+    const fresh = paths.filter((p) => !T.find(state.tree, p));
+    fresh.forEach((p) => T.ensurePath(state.tree, p));
+    if (!fresh.length) toast(paths.length === 1 ? `Already there: ${T.label(T.canonical(state.tree, paths[0]))}.` : 'Those are already there.');
+  }
+
+  /** Categories picked for bets you haven't placed yet move along too, or placing them would bring the old one back. */
+  function draftsFollow(from, to) {
+    for (const o of Object.values(ui.ov)) {
+      for (const x of [o, ...(o.steps || [])]) {
+        if (!x.path) continue;
+        x.path = T.follow(state.tree, x.path, from, to);
+        if (!x.path.length) delete x.path;
+      }
+    }
+  }
+
+  /** Two categories with the same name in one place become one, so ask first. */
+  async function okToMerge(from, to) {
+    const other = T.clash(state, from, to);
+    return !other || askConfirm(`Merge into “${other.name}”?`, 'Merge', `There is already a “${other.name}” there. Bets, tags and subcategories will be combined.`);
+  }
+
   async function nodeMenu(path) {
     const name = path[path.length - 1];
     const act = await nodeSheet(path);
     try {
       if (act === 'add') {
-        const n = await askText(`Add inside ${name}`, '', 'Intro, Drafts / Outline');
-        byComma(n).forEach((x) => T.ensurePath(state.tree, path.concat(DY.phrase.splitPath(x))));
+        const n = await askText(`Add inside ${name}`, '', 'Topic, Topic / Subtopic');
+        if (n) addCategories(n, path);
       } else if (act === 'rename') {
         const n = await askText('Rename', name);
-        if (n && n !== name) T.rename(state, path, n);
+        if (!n || n === name) return;
+        const to = path.slice(0, -1).concat(T.checkName(n));
+        if (!(await okToMerge(path, to))) return;
+        T.rename(state, path, n);
+        draftsFollow(path, to);
       } else if (act === 'move') {
         const target = await pickCategory(`Move ${name} under…`);
-        if (target) T.relocate(state, path, T.canonical(state.tree, target).concat(name));
+        if (!target) return;
+        const to = T.canonical(state.tree, target).concat(name);
+        if (!(await okToMerge(path, to))) return;
+        T.relocate(state, path, to);
+        draftsFollow(path, to);
       } else if (act === 'merge') {
         const target = await pickCategory(`Merge ${name} into…`);
-        if (target && T.key(target) !== T.key(path)) T.relocate(state, path, T.canonical(state.tree, target));
+        if (!target || T.key(target) === T.key(path)) return;
+        const to = T.canonical(state.tree, target);
+        T.relocate(state, path, to);
+        draftsFollow(path, to);
       } else if (act === 'delete') {
-        if (await askConfirm(`Delete ${name}?`, 'Delete', 'Subcategories move up, its bets fall back to the parent.')) T.remove(state, path);
+        if (await askConfirm(`Delete ${name}?`, 'Delete', 'Subcategories move up, its bets fall back to the parent.')) {
+          T.remove(state, path);
+          draftsFollow(path, path.slice(0, -1));
+        }
       } else return;
       commit();
+      if (ui.analysis) reanalyze();
     } catch (err) { toast(err.message); }
   }
 

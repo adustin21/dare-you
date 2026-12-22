@@ -194,10 +194,9 @@
 
   // ---------- views ----------
   const EXAMPLES = [
-    'I finish the post today and I will write a paragraph in 25 minutes',
-    'Finish the report by Friday',
-    'Fix login bug tomorrow 5pm ~2h #work/coding',
-    'call mom by fri; laundry 1h tonight',
+    'Finish one thing today and start another in 25 minutes',
+    'Finish a task by Friday',
+    'Do something tomorrow 5pm ~2h #work',
   ];
 
   const btn = (act, t, label, cls) => `<button type="button" class="btn ${cls || 'text'}" data-act="${act}" data-id="${t.id}">${label}</button>`;
@@ -343,5 +342,5 @@
         <button type="button" class="btn text danger" data-act="reset">Reset</button></div>`;
   }
 
-  DY.ui = { esc, field, pathHTML, pathAttr, readPath, pct, signed, sparkline, backdrop, odds, short, sheet, betsView, historyView, treeView };
+  DY.ui = { EXAMPLES, esc, field, pathHTML, pathAttr, readPath, pct, signed, sparkline, backdrop, odds, short, sheet, betsView, historyView, treeView };
 })(window.DY);

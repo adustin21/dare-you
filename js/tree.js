@@ -139,15 +139,30 @@
 
   const startsWith = (p, pre) => pre.length <= p.length && pre.every((s, i) => norm(s) === norm(p[i]));
 
+  /** Where `path` points after the category at `from` went to `to`, in the spelling the tree uses now. */
+  const follow = (tree, path, from, to) => (startsWith(path, from) ? canonical(tree, to.concat(path.slice(from.length))) : path);
+
   /** Rewrite task paths after moving a subtree. Tag clouds live on the nodes, so they move by themselves. */
   function rekey(state, from, to) {
     for (const t of state.tasks) {
-      if (t.path && startsWith(t.path, from)) t.path = to.concat(t.path.slice(from.length));
+      if (t.path && startsWith(t.path, from)) t.path = follow(state.tree, t.path, from, to);
     }
+  }
+
+  /** Same category, new spelling ("df posts" -> "DF-posts"): lookups ignore the difference, so nothing moves. */
+  function respell(state, path, name) {
+    const node = find(state.tree, path);
+    if (!node) return;
+    const now = new Set(DY.phrase.tokens(name).map((x) => x.t)), tags = {};
+    for (const { t, label } of DY.phrase.tokens(node.name)) if (!now.has(t)) tags[t] = { n: 3, label };   // "Side project" -> "Sideproject"
+    mergeTags(node, { tags });
+    node.name = name;
+    for (const t of state.tasks) if (t.path && startsWith(t.path, path)) t.path = canonical(state.tree, t.path);
   }
 
   /** Move (and merge) the subtree at `from` so it lives at `to`. Used for rename + merge. */
   function relocate(state, from, to) {
+    if (from.length === to.length && startsWith(to, from)) return respell(state, from, to[to.length - 1]);
     if (startsWith(to, from)) throw new Error("Can't move a category inside itself");
     const src = find(state.tree, from);
     if (!src) return;
@@ -167,8 +182,23 @@
     rekey(state, from, canonical(state.tree, to));
   }
 
+  /** The name as it will be stored. Throws if lookups or typed paths couldn't handle it. */
+  function checkName(name) {
+    const n = String(name || '').trim().replace(/\s+/g, ' ');
+    if (!norm(n)) throw new Error('Use at least one letter or number in the name');
+    if (/[\/>›]/.test(n)) throw new Error("A name can't contain / or >. Use “Move under…” to change its place");
+    return n;
+  }
+
+  /** The other category already living at `to`, if moving `from` there would merge the two. */
+  function clash(state, from, to) {
+    if (to.length > from.length && startsWith(to, from)) return null;   // refused by relocate
+    const other = find(state.tree, to);
+    return other && other !== find(state.tree, from) ? other : null;
+  }
+
   function rename(state, path, name) {
-    relocate(state, path, path.slice(0, -1).concat(name.trim()));
+    relocate(state, path, path.slice(0, -1).concat(checkName(name)));
   }
 
   /** Delete a node: children move up to the parent, tasks fall back to the parent. */
@@ -176,13 +206,16 @@
     const node = find(state.tree, path);
     if (!node) return;
     const parentPath = path.slice(0, -1);
-    for (const c of node.children.slice()) relocate(state, path.concat(c.name), parentPath.concat(c.name));
     const parent = parentOf(state.tree, path);
-    parent.children = parent.children.filter((c) => c !== node);
+    parent.children = parent.children.filter((c) => c !== node);   // first, or a child with the same name would merge into it
+    for (const c of node.children) {
+      const ex = child(parent, c.name);
+      if (ex) mergeInto(ex, c); else parent.children.push(c);
+    }
     if (parentPath.length) mergeTags(parent, node);
     rekey(state, path, parentPath);
   }
 
   DY.tree = { norm, key, label, chain, find, ensurePath, canonical, allPaths, findByName, median, shrunk, record,
-    relocate, rename, remove, startsWith, ROOT_OVERRUN };
+    relocate, rename, checkName, clash, follow, remove, startsWith, ROOT_OVERRUN };
 })(window.DY);

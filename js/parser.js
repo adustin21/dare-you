@@ -195,7 +195,7 @@
     const words = t.split(' ');
     words[0] = baseVerb(words[0], verbs);
     t = words.join(' ');
-    return t.charAt(0).toUpperCase() + t.slice(1);
+    return DY.phrase.capital(t);
   }
 
   // ---------- one clause ----------

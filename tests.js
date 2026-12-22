@@ -178,6 +178,49 @@
     const s = freshState(); DY.cat.learn(s, 'segfault', ['Work', 'Coding']); DY.tree.rename(s, ['Work', 'Coding'], 'Dev');
     eq(tagsOf(s, 'Work/Dev').sort(), ['cod', 'segfault']);
   });
+  const renamed = (path, name) => {
+    const s = freshState(); DY.tree.ensurePath(s.tree, ['Work', 'df posts', 'Intro']); DY.tree.find(s.tree, ['Work', 'df posts']).n = 4; DY.cat.learn(s, 'segfault', ['Work', 'df posts']);
+    s.tasks = [{ path: ['Work', 'df posts', 'Intro'] }, { path: ['Work', 'df posts'] }, { path: ['Home', 'Chores'] }];
+    const before = DY.tree.allPaths(s.tree).length; DY.tree.rename(s, path, name); eq(DY.tree.allPaths(s.tree).length, before, 'nodes'); return s;
+  };
+  test('rename: capitals and punctuation only, at every level', () => {
+    let s = renamed(['Work', 'df posts'], 'DF posts'); eq(s.tasks.map((t) => t.path.join('/')), ['Work/DF posts/Intro', 'Work/DF posts', 'Home/Chores']);
+    const n = DY.tree.find(s.tree, ['Work', 'DF posts']); eq([n.name, n.n, n.children.length], ['DF posts', 4, 1]); ok(n.tags.segfault);
+    s = renamed(['Work', 'df posts'], 'df-posts'); eq(s.tasks[0].path, ['Work', 'df-posts', 'Intro']);
+    s = renamed(['Work'], 'WORK'); eq(s.tasks.map((t) => t.path[0]), ['WORK', 'WORK', 'Home']); s = renamed(['Work', 'df posts', 'Intro'], 'iNTRO'); eq(s.tasks[0].path[2], 'iNTRO');
+  });
+  test('rename keeps position and refuses unusable names', () => {
+    const s = renamed(['Work'], 'work'); eq(s.tree.children.map((c) => c.name), ['work', 'Home', 'Learning']);
+    for (const bad of ['!!!', ' ', 'A / B', 'A > B']) { let e = null; try { DY.tree.rename(s, ['Home'], bad); } catch (x) { e = x; } ok(e, bad); } eq(s.tree.children[1].name, 'Home');
+  });
+  test('delete: a child with the same name survives', () => {
+    const s = freshState(); ['Work/Work/Sub', 'Work/Other', 'Other/Deep'].forEach((p) => DY.tree.ensurePath(s.tree, p.split('/'))); DY.tree.find(s.tree, ['Work', 'Work']).n = 3;
+    s.tasks = ['Work', 'Work/Work', 'Work/Work/Sub', 'Work/Other'].map((p) => ({ path: p.split('/') })); DY.tree.remove(s, ['Work']);
+    eq(s.tasks.map((t) => t.path.join('/')), ['', 'Work', 'Work/Sub', 'Other']); eq(DY.tree.find(s.tree, ['Work']).n, 3); ok(DY.tree.find(s.tree, ['Work', 'Sub'])); ok(DY.tree.find(s.tree, ['Other', 'Deep']));
+  });
+  test('merge uses the spelling that stays', () => {
+    const s = freshState(); ['A/x', 'a b/X'].forEach((p) => DY.tree.ensurePath(s.tree, p.split('/'))); s.tasks = [{ path: ['A', 'x'] }];
+    DY.tree.rename(s, ['A'], 'a B'); eq(s.tasks[0].path, ['a b', 'X']);
+  });
+  test('joining words keeps the old ones as tags', () => {
+    const s = freshState(); DY.tree.ensurePath(s.tree, ['Side project']); DY.tree.rename(s, ['Side project'], 'Sideproject'); eq(tagsOf(s, 'Sideproject').length, 2);
+    eq(DY.cat.suggest(one('plan side project tomorrow', s.tree), s, NOW)[0].path[0], 'Sideproject'); eq(tagsOf(renamed(['Work'], 'WORK'), 'WORK').includes('work'), false);
+  });
+  test('clash: only another category counts', () => {
+    const s = freshState(); eq(DY.tree.clash(s, ['Work', 'Coding'], ['Work', 'CODING']), null); eq(DY.tree.clash(s, ['Work', 'Coding'], ['Work', 'comms']).name, 'Comms'); eq(DY.tree.clash(s, ['Work', 'Coding'], ['Work', 'New']), null);
+    eq(DY.tree.clash(s, ['Work'], ['Work', 'Work']), null);
+  });
+  test('moving inside itself is still refused', () => { const s = freshState(); let e = null; try { DY.tree.relocate(s, ['Work'], ['Work', 'Coding', 'Work']); } catch (x) { e = x; } ok(e); });
+  test('typed tag spelling wins, learned one does not', () => {
+    const s = freshState(); const label = () => DY.tree.find(s.tree, ['Work']).tags.dc.label;
+    DY.cat.addTags(s, ['Work'], ['dc']); DY.cat.addTags(s, ['Work'], ['DC']); eq(label(), 'DC'); eq(tagsOf(s, 'Work'), ['dc']);
+  });
+  test('capital keeps iOS', () => { eq(['iOS fix', 'macOS', 'write', ' a b'].map(DY.phrase.capital), ['iOS fix', 'macOS', 'Write', 'A b']); eq(one('iOS fix tomorrow').title, 'iOS fix'); });
+  test('example sentences read as intended', () => {
+    const a = parse('Finish one thing today and start another in 25 minutes').drafts; eq(a.map((d) => d.title), ['Finish one thing', 'Start another']); eq(dl(a[1]), NOW.getTime() + 25 * 60000);
+    const b = one('Finish a task by Friday'); eq(b.title, 'Finish a task'); eq(dl(b), at(plus(3), 23, 59));
+    const c = one('Do something tomorrow 5pm ~2h #work'); eq([c.title, c.estimateMin, c.explicit.path], ['Do something', 120, ['Work']]); eq(dl(c), at(plus(1), 17, 0));
+  });
   test('merging DC into Studies makes DC a Studies word', () => {
     const s = freshState(); DY.tree.ensurePath(s.tree, ['DC', 'Notes']); DY.tree.ensurePath(s.tree, ['Studies']);
     DY.tree.relocate(s, ['DC'], ['Studies']); eq(tagsOf(s, 'Studies'), ['dc']); ok(DY.tree.find(s.tree, ['Studies', 'Notes']));
