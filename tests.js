@@ -302,6 +302,38 @@
     const st = TK.split(s, t, [{ title: 'A' }, { title: 'B' }], t0 + H, t0 + 4 * H); near(st[0].bet.weight, 0.5); eq(st[0].deadline, t0 + 4 * H);
     const n = TK.retry(s, t, 0.25, t0 + 5 * H, t0 + H); eq(TK.steps(s, n.id).length, 2); eq(TK.steps(s, t.id).length, 0);
   });
+  const fails = (fn) => { try { fn(); } catch (e) { return e.message; } return null; };
+  const rowsOf = (list) => list.map((x) => ({ id: x.id, title: x.title, estimateMin: x.estimateMin }));
+  test('steps cannot take longer than the task', () => {
+    const s = freshState(); const t = bet(s, 'Post', t0 + 50 * H, 60);
+    ok(fails(() => TK.split(s, t, [{ title: 'A', estimateMin: 40 }, { title: 'B', estimateMin: 21 }], t0))); eq(s.tasks.length, 1);
+    const [a] = TK.split(s, t, [{ title: 'A', estimateMin: 40 }], t0); DY.elo.resolve(s, a, 1, null, t0);
+    ok(fails(() => TK.split(s, t, [{ title: 'B', estimateMin: 21 }], t0)), 'finished steps count'); eq(TK.split(s, t, [{ title: 'B', estimateMin: 20 }], t0).length, 1);
+    const u = bet(s, 'No estimate', t0 + 2 * H); ok(fails(() => TK.split(s, u, [{ title: 'A', estimateMin: 121 }], t0))); eq(TK.split(s, u, [{ title: 'A', estimateMin: 120 }], t0).length, 1);
+  });
+  test('time limit does not block a rename when time has run short', () => {
+    const s = freshState(); const t = bet(s, 'Post', t0 + 3 * H); const st = TK.split(s, t, [{ title: 'A', estimateMin: 150 }], t0);
+    const rows = rowsOf(st); rows[0].title = 'Outline'; TK.editSteps(s, t, rows, t0 + 2 * H); eq(st[0].title, 'Outline');
+  });
+  test('step time: new odds while fresh, fixed after the timer or 5 minutes', () => {
+    const s = freshState(); const t = bet(s, 'Post', t0 + 4 * H, 240); const [a] = TK.split(s, t, [{ title: 'A', estimateMin: 30 }], t0), p = a.bet.p;
+    const to = (m, now) => TK.editSteps(s, t, [{ id: a.id, title: 'A', estimateMin: m }], now);
+    to(200, t0 + M); eq(a.estimateMin, 200); ok(a.bet.p < p);
+    ok(fails(() => to(100, t0 + 5 * M))); a.timer.spentMs = 1000; ok(fails(() => to(100, t0 + 2 * M))); eq(a.estimateMin, 200);
+  });
+  test('a step cannot shrink below its own steps', () => {
+    const s = freshState(); const t = bet(s, 'Post', t0 + 9 * H, 240); const [a] = TK.split(s, t, [{ title: 'A', estimateMin: 60 }], t0); TK.split(s, a, [{ title: 'A1', estimateMin: 50 }], t0);
+    ok(fails(() => TK.editSteps(s, t, [{ id: a.id, title: 'A', estimateMin: 40 }], t0)));
+  });
+  test('removing a step: free while fresh, then it is a loss', () => {
+    const s = freshState(); const t = bet(s, 'Post', t0 + 9 * H); const [a, b, c] = TK.split(s, t, [{ title: 'A' }, { title: 'B' }, { title: 'C' }], t0);
+    eq(TK.editSteps(s, t, rowsOf([b, c]), t0 + M).cost, 0); eq(a.status, 'cancelled'); eq(s.user.elo, 1200); near(b.bet.weight, 0.25); near(b.bet.k, t.bet.k / 4);
+    const cost = TK.removalCost(s, [b], t0 + H), r = TK.editSteps(s, t, rowsOf([c]), t0 + H); near(r.cost, cost); eq(b.status, 'lost'); near(s.user.elo, 1200 - cost); near(c.bet.weight, 0.25);
+  });
+  test('a refused edit changes nothing', () => {
+    const s = freshState(); const t = bet(s, 'Post', t0 + 9 * H); const st = TK.split(s, t, [{ title: 'A' }, { title: 'B' }], t0), before = JSON.stringify(s.tasks);
+    ok(fails(() => TK.editSteps(s, t, [{ id: st[0].id, title: ' ' }, { title: 'New' }], t0 + H))); eq(JSON.stringify(s.tasks), before); eq(s.user.elo, 1200);
+  });
   test('upgrade from v2 keeps the stakes of open bets', () => {
     const s = freshState(); s.version = 2; delete s.user.skill; s.user.elo = 1150;
     s.tasks = [{ id: 'a', title: 'x', path: ['Work'], estimateMin: 30, deadline: t0 + H, sessionId: null, createdAt: t0, status: 'open', timer: { spentMs: 0, since: null }, bet: { p: 0.2, k: 40, rTask: 1, rUser: 1, basis: {} } }];

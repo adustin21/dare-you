@@ -9,6 +9,8 @@
   const PLAN_POOL = 1;      // the parent already lost: its steps carry the whole stake
   const EXTEND_PRICE = 0.5; // share of the loss paid for moving a deadline before it passes
 
+  const FREE_MS = 5 * 60000; // a bet can be taken back or re-estimated this long
+
   const byId = (state, id) => state.tasks.find((t) => t.id === id) || null;
   const next = (state, t) => state.tasks.find((x) => x.prevId === t.id && x.status !== 'cancelled') || null;
   const total = (t, now) => (t.carriedMin || 0) + E().spentMin(t, now);
@@ -108,52 +110,115 @@
   }
 
   // ---------- steps ----------
-  /** Weight for each open step after adding `add` more. Finished steps have used up their share. */
-  function stepWeight(state, parent, add, live) {
-    const first = parent.id ? state.tasks.filter((t) => t.parentId === parent.id && !t.prevId && t.status !== 'cancelled') : [];
-    const open = first.filter((t) => t.status === 'open');
-    const used = first.filter((t) => t.status !== 'open').reduce((s, t) => s + t.bet.weight, 0);
+  const firstSteps = (state, parent) => (parent.id ? state.tasks.filter((t) => t.parentId === parent.id && !t.prevId && t.status !== 'cancelled') : []);
+
+  /** Fresh bets can be taken back for free. */
+  const isFree = (state, t, now) => t.status === 'open' && now - t.createdAt < FREE_MS && !t.paid && !steps(state, t.id).length;
+  /** Once work has started the estimate is part of the bet, or you could match it to the timer afterwards. */
+  const timeLocked = (t, now) => t.status !== 'open' || now - t.createdAt >= FREE_MS || total(t, now) > 0 || !!t.base;
+
+  function scale(t, weight) {
+    const f = t.bet.weight ? weight / t.bet.weight : 0;
+    return Object.assign({}, t.bet, { weight, k: t.bet.k * f, win: E().winOf(t.bet) * f, lose: E().lossOf(t.bet) * f });
+  }
+
+  /** Share the parent's step pool among its open steps again. add: steps about to be created. gone: ids being removed. */
+  function stepWeight(state, parent, add, live, gone, now) {
+    const first = firstSteps(state, parent).filter((t) => !(gone && gone.has(t.id) && isFree(state, t, now)));
+    const kept = first.filter((t) => t.status === 'open' && !(gone && gone.has(t.id)));
+    const used = first.filter((t) => !kept.includes(t)).reduce((s, t) => s + t.bet.weight, 0);   // settled steps used up their share
     const pool = parent.bet.weight * (live ? LIVE_POOL : PLAN_POOL);
-    return { weight: Math.max(0, pool - used) / Math.max(1, open.length + add), open };
+    return { weight: Math.max(0, pool - used) / Math.max(1, kept.length + add), kept };
+  }
+
+  function reweigh(state, parentId) {
+    const parent = byId(state, parentId);
+    if (!parent) return;
+    const { weight, kept } = stepWeight(state, parent, 0, parent.status === 'open');
+    for (const t of kept) t.bet = scale(t, weight);
   }
 
   /**
-   * Price steps without saving them. parent may be a draft: { path, bet: { weight: 1 } }.
+   * Time the steps may take together: the task's estimate, or without one the time left until `end`.
+   * over: more than allowed, and worse than it already was.
+   */
+  function budget(state, parent, rows, now, end) {
+    const sum = (list) => list.reduce((s, x) => s + (x.estimateMin || 0), 0);
+    const cur = parent.id ? steps(state, parent.id) : [];
+    const max = parent.estimateMin || (end ? Math.max(0, Math.floor((end - now) / 60000)) : null);
+    const done = parent.estimateMin ? sum(cur.filter((s) => s.status === 'won')) : 0;
+    const used = done + sum(rows), before = done + sum(cur.filter((s) => s.status === 'open'));
+    return { max, used, done, over: max != null && used > max && used > before };
+  }
+
+  /**
+   * What the step list would look like, without saving. rows: { id? (existing step), title, estimateMin, path?, end? }.
+   * Open steps that are missing from rows are being removed. parent may be a draft: { path, estimateMin, bet: { weight: 1 } }.
    * parentEnd: deadline of a live parent (steps can't outlast it), or null when the parent is already lost.
    */
-  function priceSteps(state, parent, specs, now, parentEnd, fallbackEnd) {
-    const { weight } = stepWeight(state, parent, specs.length, parentEnd != null);
-    const full = specs.map((s) => {
-      let end = s.end || parentEnd || fallbackEnd || null;
+  function plan(state, parent, rows, now, parentEnd, fallbackEnd) {
+    const keep = new Set(rows.map((r) => r.id).filter(Boolean));
+    const open = parent.id ? steps(state, parent.id).filter((s) => s.status === 'open') : [];
+    const gone = open.filter((s) => !keep.has(s.id));
+    const { weight, kept } = stepWeight(state, parent, rows.filter((r) => !r.id).length, parentEnd != null, new Set(gone.map((s) => s.id)), now);
+    const full = rows.map((r) => {
+      const task = r.id ? byId(state, r.id) : null;
+      if (task) return { row: r, task, changed: (r.estimateMin || null) !== (task.estimateMin || null), load: Object.assign(shape(state, task, now), { estimateMin: r.estimateMin || null }) };
+      let end = r.end || parentEnd || fallbackEnd || null;
       if (end && parentEnd) end = Math.min(end, parentEnd);
-      return Object.assign({}, s, { path: s.path || parent.path, end, ownEnd: !!s.end && end === s.end });
+      return { row: r, task, changed: true, load: { title: r.title, path: r.path || parent.path, estimateMin: r.estimateMin || null, end } };
     });
-    const rest = others(state, now, parent.id ? new Set([...kin(state, parent.id)].filter((id) => !steps(state, parent.id).some((s) => s.id === id))) : null);
-    return full.map((s, i) => Object.assign(s, {
-      bet: s.end && s.end > now ? E().computeBet(state, s, now, rest.concat(full.filter((x, j) => j !== i && x.end)), weight) : null,
-    }));
+    const rest = others(state, now, parent.id ? kin(state, parent.id) : null);
+    return { gone, weight, rows: full.map((x, i) => {
+      const { load, task } = x, w = task && !kept.includes(task) ? task.bet.weight : weight;
+      const bet = task && !x.changed ? scale(task, w)
+        : load.end && load.end > now ? E().computeBet(state, load, now, rest.concat(full.filter((y, j) => j !== i && y.load.end).map((y) => y.load)), w) : null;
+      return Object.assign({}, x.row, { path: load.path, end: load.end, ownEnd: !!x.row.end && load.end === x.row.end, task, changed: x.changed, bet });
+    }) };
   }
 
-  function split(state, parent, specs, now, fallbackEnd) {
+  /** Elo it costs to remove these steps: nothing while they are fresh, otherwise the same as giving up. */
+  const removalCost = (state, list, now) => list.reduce((s, t) => s + (isFree(state, t, now) ? 0 : E().lossOf(t.bet)), 0);
+
+  /** Save an edited step list. Checks everything first, so a refused edit changes nothing. */
+  function editSteps(state, parent, rows, now, fallbackEnd) {
     const live = parent.status === 'open';
     const parentEnd = live ? DY.session.taskEnd(state, parent) : null;
-    if (live && parentEnd <= now) throw new Error('Settle this bet before splitting it');
-    const priced = priceSteps(state, parent, specs, now, parentEnd, fallbackEnd);
-    if (!priced.length || priced.some((s) => !s.bet)) throw new Error('Every step needs a deadline in the future');
-    const { weight, open } = stepWeight(state, parent, priced.length, live);
-    for (const t of open) {
-      const f = t.bet.weight ? weight / t.bet.weight : 0;
-      t.bet.weight = weight;
-      for (const key of ['k', 'win', 'lose']) t.bet[key] *= f;
+    if (live && parentEnd <= now) throw new Error('Settle this bet before changing its steps');
+    if (rows.some((r) => !String(r.title || '').trim())) throw new Error('Every step needs a name');
+    const p = plan(state, parent, rows, now, parentEnd, fallbackEnd);
+    for (const r of p.rows) {
+      if (!r.bet) throw new Error('Every step needs a deadline in the future');
+      if (!r.task || !r.changed) continue;
+      if (timeLocked(r.task, now)) throw new Error(`The time for “${r.task.title}” is fixed now`);
+      const b = budget(state, Object.assign({}, r.task, { estimateMin: r.estimateMin || null }), steps(state, r.task.id).filter((s) => s.status === 'open'), now, r.end);
+      if (b.max != null && b.used > b.max) throw new Error(`The steps of “${r.task.title}” need more time than that`);
     }
-    return priced.map((s) => {
-      const path = DY.tree.canonical(state.tree, s.path);
+    if (budget(state, parent, rows, now, parentEnd || Math.max(0, ...p.rows.map((r) => r.end))).over) throw new Error('The steps take longer than the whole task');
+
+    let cost = 0;
+    for (const t of p.gone) {
+      if (isFree(state, t, now)) t.status = 'cancelled';
+      else cost -= E().resolve(state, t, 0, total(t, now) || null, now, 'gave up');
+    }
+    const added = [];
+    for (const r of p.rows) {
+      if (r.task) { Object.assign(r.task, { title: r.title.trim(), estimateMin: r.estimateMin || null, bet: r.bet }); continue; }
+      const path = DY.tree.canonical(state.tree, r.path);
       DY.tree.ensurePath(state.tree, path);
-      const onSession = live && parent.sessionId && !s.ownEnd;
-      return create(state, { title: s.title, path, estimateMin: s.estimateMin || null, deadline: onSession ? null : s.end,
-        sessionId: onSession ? parent.sessionId : null, parentId: parent.id, bet: s.bet }, now);
-    });
+      const onSession = live && parent.sessionId && !r.ownEnd;
+      added.push(create(state, { title: r.title.trim(), path, estimateMin: r.estimateMin || null, deadline: onSession ? null : r.end,
+        sessionId: onSession ? parent.sessionId : null, parentId: parent.id, bet: r.bet }, now));
+    }
+    return { added, removed: p.gone, cost };
   }
 
-  DY.tasks = { byId, next, total, isDue, steps, progress, attempts, kin, others, create, replanBet, extendCost, extend, retry, priceSteps, split };
+  /** Add steps, keeping the open ones as they are. */
+  function split(state, parent, specs, now, fallbackEnd) {
+    const open = steps(state, parent.id).filter((s) => s.status === 'open').map((s) => ({ id: s.id, title: s.title, estimateMin: s.estimateMin }));
+    return editSteps(state, parent, open.concat(specs), now, fallbackEnd).added;
+  }
+
+  DY.tasks = { byId, next, total, isDue, steps, progress, attempts, kin, others, create, replanBet, extendCost, extend, retry,
+    isFree, timeLocked, reweigh, budget, plan, removalCost, editSteps, split };
 })(window.DY);

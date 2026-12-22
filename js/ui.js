@@ -145,7 +145,7 @@
 
   function betBox(e, i, whyOpen) {
     if (!e.ready) {
-      const need = { category: 'a category', deadline: 'a deadline or session', future: 'a deadline in the future' };
+      const need = { category: 'a category', deadline: 'a deadline or session', future: 'a deadline in the future', steps: 'steps that fit into the task\'s time' };
       return `<div class="betbox pending">I'll place my bet once I have ${e.missing.map((m) => need[m]).join(', ')}.</div>`;
     }
     const b = e.bet;
@@ -156,9 +156,11 @@
       (whyOpen ? whyText(b, e.estimateMin) : '') + fix);
   }
 
+  const short = (b) => `${pct(b.p)} · <b class="win">${signed(b.win)}</b>/<b class="loss">${signed(-b.lose)}</b>`;
+
   /** Steps with their odds, before they are placed. */
-  const stepList = (list, now) => `<ul class="steplist">${list.map((s) => `<li><span class="tx">${esc(s.title)}<small>${s.end ? esc(D.fmtWhen(s.end, now)) : 'needs a deadline'}${s.estimateMin ? ' · ' + D.fmtDur(s.estimateMin) : ''}${s.bet ? ' · ' + stakes(s.bet) : ''}</small></span>
-      ${s.bet ? `<span class="p-badge ${s.bet.p < 0.5 ? 'against' : 'for'}">${pct(s.bet.p)}</span>` : ''}</li>`).join('')}</ul>`;
+  const stepList = (list) => `<ul class="steplist">${list.map((s) => `<li><span class="nm">${esc(s.title)}</span>
+      <span class="sub">${s.estimateMin ? D.fmtDur(s.estimateMin) + ' · ' : ''}${s.bet ? short(s.bet) : 'needs a deadline'}</span></li>`).join('')}</ul>`;
 
   function sheet(state, ui, now) {
     const a = ui.analysis;
@@ -172,9 +174,9 @@
           <button type="button" class="icon-btn" data-act="dismiss" data-i="${i}" aria-label="Remove">${ic('close')}</button></div>
         <div class="chips">${catSection(e, i)}${est.chip}${dl.chip}</div>
         ${catAsk(e, i)}${est.panel}${dl.panel}
-        ${e.steps ? `<div class="ask"><div class="ask-h">Steps</div>${stepList(e.steps, now)}</div>` : ''}
+        ${e.steps ? `<div class="ask"><div class="ask-h">Steps</div>${stepList(e.steps)}</div>` : ''}
         ${betBox(e, i, ui.why[i])}
-        <div class="actions"><button type="button" class="btn text" data-act="split-draft" data-i="${i}" ${e.ready ? '' : 'disabled'}>${e.steps ? 'Edit steps' : 'Split'}</button>
+        <div class="actions"><button type="button" class="btn text" data-act="split-draft" data-i="${i}" ${e.path && e.end ? '' : 'disabled'}>${e.steps ? 'Edit steps' : 'Split'}</button>
           <button type="button" class="btn filled" data-act="place" data-i="${i}" ${e.ready ? '' : 'disabled'}>${e.steps ? `Take ${e.steps.length + 1} bets` : 'Take the bet'}</button></div>
       </article>`;
     }).join('');
@@ -200,35 +202,50 @@
 
   const btn = (act, t, label, cls) => `<button type="button" class="btn ${cls || 'text'}" data-act="${act}" data-id="${t.id}">${label}</button>`;
 
+  const leftSpan = (end, now) => `<span data-left data-end="${end}">${D.fmtLeft(end - now)} left</span>`;
+  const timerBtn = (t, now, label) => {
+    const run = !!t.timer.since;
+    const spent = DY.tasks.total(t, now);
+    return `<button type="button" class="btn timer ${run ? 'running' : ''}" data-act="timer" data-id="${t.id}" aria-label="${run ? 'Pause' : 'Start'} timer${label ? ' for ' + esc(label) : ''}">${ic(run ? 'pause' : 'play_arrow')}${label && !run && spent < 1 / 60 ? '' : `<span data-timer="${t.id}">${D.clock(spent * 60000)}</span>`}</button>`;
+  };
+  const splitLabel = (state, t) => (DY.tasks.steps(state, t.id).some((s) => s.status === 'open') ? 'Edit steps' : DY.tasks.steps(state, t.id).length ? 'Add steps' : 'Split');
+
+  /** A top-level bet: title, one line of facts, the stakes, one bar, one row of buttons. The rest is behind the menu. */
   function openCard(state, t, now, stepsHTML) {
     const end = DY.session.taskEnd(state, t), due = end <= now;
-    const run = !!t.timer.since;
-    const n = DY.tasks.attempts(state, t).length;
-    const info = [t.estimateMin ? 'est ' + D.fmtDur(t.estimateMin) : '', due ? 'was due ' + esc(D.fmtWhen(end, now)) : t.deadline ? 'due ' + esc(D.fmtWhen(t.deadline, now)) : 'this session', n > 1 ? `attempt ${n}` : '']
-      .filter(Boolean).join(' · ');
-    const top = `<div class="row"><span class="title">${esc(t.title)}</span><span class="p-badge ${t.bet.p < 0.5 ? 'against' : 'for'}" title="My odds when you took the bet">${pct(t.bet.p)}</span></div>
-        <div class="meta"><button type="button" class="link" data-act="recat" data-id="${t.id}">${esc(T.label(t.path))}</button> · ${info}</div>
-        <div class="meta">${stakes({ win: DY.elo.winOf(t.bet), lose: DY.elo.lossOf(t.bet) })}${t.paid ? ` · paid ${Math.round(t.paid)} to extend` : ''}</div>`;
-    if (due) {
-      return `<article class="card due" data-id="${t.id}">${top}
-        <div class="due-h">Time's up. Did you make it?</div>
-        <div class="meta">Without an answer by ${esc(D.fmtWhen(end + 24 * 3600000, now))} I'll count it as a loss.</div>
-        <div class="actions">${btn('done', t, `${ic('check')}I finished in time`, 'filled')}</div>
-        <div class="more">${btn('continue', t, 'Continue')}${btn('split', t, 'Split')}${btn('giveup', t, 'Give up')}</div>${stepsHTML}</article>`;
-    }
-    const all = end - t.createdAt, left = end - now;
-    const canCancel = now - t.createdAt < 5 * 60000 && !t.paid && !stepsHTML;
-    const step = !!t.parentId;      // steps are compact: Done sits next to the timer
-    return `<article class="card ${left < all * 0.1 ? 'urgent' : ''}" data-id="${t.id}">${top}
-        <div class="bar"><i data-bar data-start="${t.createdAt}" data-end="${end}" style="width:${Math.min(100, Math.max(0, (now - t.createdAt) / all * 100)).toFixed(1)}%"></i></div>
-        <div class="row"><span class="meta" data-left data-end="${end}">${D.fmtLeft(left)} left</span>
-          <button type="button" class="btn timer ${run ? 'running' : ''}" data-act="timer" data-id="${t.id}" aria-label="${run ? 'Pause' : 'Start'} timer">${ic(run ? 'pause' : 'play_arrow')}<span data-timer="${t.id}">${D.clock(DY.tasks.total(t, now) * 60000)}</span></button>${step ? btn('done', t, 'Done', 'filled') : ''}</div>
-        ${step ? '' : `<div class="actions">${btn('giveup', t, 'Give up')}${btn('done', t, ic('check') + 'Done', 'filled')}</div>`}
-        <div class="more">${btn('split', t, 'Split')}${btn('extend', t, 'Extend')}${step ? btn('giveup', t, 'Give up') : ''}${canCancel ? btn('cancel', t, step ? 'Cancel' : 'Cancel bet') : ''}</div>${stepsHTML}
-      </article>`;
+    const n = DY.tasks.attempts(state, t).length, all = end - t.createdAt, g = DY.tasks.progress(state, t);
+    const facts = [esc(T.label(t.path)), t.estimateMin ? D.fmtDur(t.estimateMin) : '',
+      due ? 'was due ' + esc(D.fmtWhen(end, now)) : t.deadline ? 'due ' + esc(D.fmtWhen(end, now)) : 'this session', due ? '' : leftSpan(end, now), n > 1 ? `attempt ${n}` : ''].filter(Boolean).join(' · ');
+    const bar = g.total ? `<div class="bar" role="img" aria-label="${g.done} of ${g.total} steps done"><i style="width:${(g.done / g.total * 100).toFixed(0)}%"></i></div>`
+      : `<div class="bar" aria-hidden="true"><i data-bar data-start="${t.createdAt}" data-end="${end}" style="width:${Math.min(100, Math.max(0, (now - t.createdAt) / all * 100)).toFixed(1)}%"></i></div>`;
+    return `<article class="card ${due ? 'due' : end - now < all * 0.1 ? 'urgent' : ''}" data-id="${t.id}">
+      <div class="card-h"><span class="title">${esc(t.title)}</span>
+        <button type="button" class="icon-btn" data-act="menu" data-id="${t.id}" aria-label="More for ${esc(t.title)}">${ic('more_vert')}</button></div>
+      <div class="meta">${facts}</div>
+      <div class="stake"><span class="p-badge ${t.bet.p < 0.5 ? 'against' : 'for'}" title="My odds when you took the bet">${pct(t.bet.p)}</span><span>${stakes({ win: DY.elo.winOf(t.bet), lose: DY.elo.lossOf(t.bet) })}</span></div>
+      ${due ? `<div class="due-h">Time's up. Did you make it?</div><div class="meta">No answer by ${esc(D.fmtWhen(end + 24 * 3600000, now))} counts as a loss.</div>` : bar}
+      <div class="act-row">${due ? btn('continue', t, 'Continue') + btn('split', t, 'Split') + btn('done', t, 'I made it', 'filled end')
+        : timerBtn(t, now) + btn('split', t, splitLabel(state, t)) + btn('done', t, 'Done', 'filled end')}</div>${stepsHTML}</article>`;
   }
 
-  function betsView(state, now) {
+  /** A step: one row. Tapping it shows its actions; a step whose time is up shows them by itself. */
+  function stepRow(state, t, now, view, inner) {
+    const K = DY.tasks, end = DY.session.taskEnd(state, t), due = end <= now, open = view.openStep === t.id;
+    const parent = K.byId(state, t.parentId), pEnd = parent && parent.status === 'open' ? DY.session.taskEnd(state, parent) : null;
+    const sub = due ? "Time's up. Did you make it?" : [t.estimateMin ? D.fmtDur(t.estimateMin) : '',
+      short({ p: t.bet.p, win: DY.elo.winOf(t.bet), lose: DY.elo.lossOf(t.bet) }), end !== pEnd ? leftSpan(end, now) : ''].filter(Boolean).join(' · ');
+    const acts = due ? btn('done', t, 'I made it') + btn('continue', t, 'Continue') + btn('split', t, 'Split') + btn('giveup', t, 'Give up')
+      : btn('split', t, splitLabel(state, t)) + btn('extend', t, 'Extend') + (K.isFree(state, t, now) ? btn('cancel', t, 'Cancel bet') : btn('giveup', t, 'Give up'));
+    return `<li class="step ${due ? 'due' : ''} ${open ? 'open' : ''}"><div class="step-r">
+        ${due ? '' : `<button type="button" class="icon-btn tick" data-act="done" data-id="${t.id}" aria-label="Finish ${esc(t.title)}"><i></i></button>`}
+        <button type="button" class="step-main" data-act="open-step" data-id="${t.id}" aria-expanded="${open || due}"><span class="nm">${esc(t.title)}</span><span class="sub">${sub}</span></button>
+        ${due ? '' : timerBtn(t, now, t.title)}</div>
+      ${open || due ? `<div class="step-x"><div class="meta"><button type="button" class="link" data-act="recat" data-id="${t.id}">${esc(T.label(t.path))}</button> · ${due ? 'was due' : 'due'} ${esc(D.fmtWhen(end, now))}</div><div class="more">${acts}</div></div>` : ''}${inner}</li>`;
+  }
+
+  /** view: { openStep: id, openDone: Set of parent ids whose finished steps are shown } */
+  function betsView(state, now, view) {
+    view = view || { openDone: new Set() };
     const K = DY.tasks;
     const open = state.tasks.filter((t) => t.status === 'open');
     if (!open.length) {
@@ -242,17 +259,22 @@
     const live = (t) => t.status === 'open' || K.steps(state, t.id).some(live);
     const soonest = (t) => Math.min(t.status === 'open' ? DY.session.taskEnd(state, t) : Infinity, ...K.steps(state, t.id).map(soonest));
     const order = (list) => list.map((t) => ({ t, at: soonest(t) })).sort((a, b) => a.at - b.at).map((x) => x.t);
-    const render = (t) => {
-      const st = K.steps(state, t.id), g = K.progress(state, t);
-      const inner = st.length ? `<div class="steps"><div class="steps-h">${g.done} of ${g.total} steps done</div>
-        <div class="bar"><i style="width:${(g.done / g.total * 100).toFixed(0)}%"></i></div>${order(st).map(render).join('')}</div>` : '';
-      if (t.status === 'open') return openCard(state, t, now, inner);
-      const res = `<span class="${t.status === 'won' ? 'win' : 'loss'}">${signed(t.eloDelta)}</span>`;
-      if (!live(t)) return `<div class="stepdone"><span>${ic(t.status === 'won' ? 'check' : 'close')}${esc(t.title)}</span>${res}</div>`;
-      return `<article class="card"><div class="row"><span class="title">${esc(t.title)}</span>${res}</div>
-        <div class="meta">${t.status === 'won' ? 'Done' : 'Lost, now going step by step'} · ${esc(T.label(t.path))}</div>${inner}</article>`;
+    const result = (t) => `<span class="${t.status === 'won' ? 'win' : 'loss'}">${signed(t.eloDelta)}</span>`;
+    const settledRow = (t) => `<li class="stepdone"><span>${ic(t.status === 'won' ? 'check' : 'close')}${esc(t.title)}</span>${result(t)}</li>`;
+
+    const stepsOf = (parent) => {
+      const all = K.steps(state, parent.id);
+      if (!all.length) return '';
+      const now1 = order(all.filter(live)), past = all.filter((t) => !live(t));
+      const won = past.filter((t) => t.status === 'won').length, lost = past.length - won;
+      return `<ul class="steps">${now1.map((t) => (t.status === 'open' ? stepRow(state, t, now, view, stepsOf(t))
+        : `<li class="step"><div class="stepdone"><span>${ic(t.status === 'won' ? 'check' : 'close')}${esc(t.title)}</span>${result(t)}</div>${stepsOf(t)}</li>`)).join('')}
+        ${past.length ? `<li><details data-done="${parent.id}" ${view.openDone.has(parent.id) ? 'open' : ''}><summary>${ic('chevron_right')}${[won ? `${won} done` : '', lost ? `${lost} lost` : ''].filter(Boolean).join(' · ')}</summary><ul>${past.map(settledRow).join('')}</ul></details></li>` : ''}</ul>`;
     };
-    return `<h2>Open bets · ${open.length}</h2>` + order([...roots]).map(render).join('');
+    return `<h2>Open bets · ${open.length}</h2>` + order([...roots]).map((t) => (t.status === 'open' ? openCard(state, t, now, stepsOf(t))
+      : `<article class="card"><div class="row"><span class="title">${esc(t.title)}</span>${result(t)}</div>
+        <div class="meta">${t.status === 'won' ? 'Done' : 'Lost, now going step by step'} · ${esc(T.label(t.path))}</div>
+        <div class="act-row">${btn('split', t, splitLabel(state, t))}</div>${stepsOf(t)}</article>`)).join('');
   }
 
   function historyView(state, now) {
@@ -321,5 +343,5 @@
         <button type="button" class="btn text danger" data-act="reset">Reset</button></div>`;
   }
 
-  DY.ui = { esc, field, pathHTML, pathAttr, readPath, pct, signed, sparkline, backdrop, odds, stepList, sheet, betsView, historyView, treeView };
+  DY.ui = { esc, field, pathHTML, pathAttr, readPath, pct, signed, sparkline, backdrop, odds, short, sheet, betsView, historyView, treeView };
 })(window.DY);

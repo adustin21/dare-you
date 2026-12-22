@@ -8,7 +8,7 @@
   const ui = {
     text: '', analysis: null, eff: [], seq: 0,
     ignored: new Set(), splits: {}, ov: {}, estOpen: {}, dlOpen: {}, why: {},
-    tab: 'bets', closed: new Set(),
+    tab: 'bets', closed: new Set(), openStep: null, openDone: new Set(),
   };
 
   const el = {
@@ -51,6 +51,8 @@
     renderComposer();
   }
 
+  const draftParent = (e) => ({ title: e.title, path: e.path, estimateMin: e.estimateMin, bet: { weight: 1 } });
+
   function computeCards() {
     const now = new Date();
     const a = ui.analysis;
@@ -62,10 +64,9 @@
       // parallel: the other ready drafts in this batch compete for the same time
       const batch = ui.eff.filter((x, j) => j !== i && x.ready).map((x) => ({ title: x.title, path: x.path, estimateMin: x.estimateMin, end: x.end }));
       e.bet = DY.elo.computeBet(state, { title: e.title, path: e.path, estimateMin: e.estimateMin, end: e.end }, now.getTime(), open.concat(batch));
-      const text = (ui.ov[i] || {}).steps;
-      const specs = text ? DY.parseSteps(text, state, now) : [];
-      e.steps = specs.length ? K.priceSteps(state, { path: e.path, bet: { weight: 1 } }, specs, now.getTime(), e.end) : null;
-      if (e.steps && e.steps.some((s) => !s.bet)) { e.ready = false; e.missing.push('future'); }
+      const rows = (ui.ov[i] || {}).steps || [], parent = draftParent(e);
+      e.steps = rows.length ? K.plan(state, parent, rows, now.getTime(), e.end).rows : null;
+      if (e.steps && K.budget(state, parent, rows, now.getTime(), e.end).over) { e.ready = false; e.missing.push('steps'); }
     });
   }
 
@@ -128,7 +129,7 @@
       deadline: e.deadline ? e.deadline.getTime() : null, sessionId: sess ? sess.id : null,
       learned: learned.map(({ id, t: tok, label }) => ({ id, t: tok, label })), bet: e.bet,
     }, now);
-    if (e.steps) K.split(state, t, DY.parseSteps(ui.ov[i].steps, state, new Date(now)), now);
+    if (e.steps) K.split(state, t, ui.ov[i].steps, now);
     return { e, learned, path };
   }
 
@@ -189,6 +190,15 @@
       dialog(head(title) + (note ? `<div class="muted">${U.esc(note)}</div>` : '') +
         `<div class="grid-chips">${options.map((o, i) => `<button type="button" class="chip ${o.primary ? 'on' : ''}" data-act="opt" data-i="${i}">${U.esc(o.label)}</button>`).join('')}</div>`,
         (act, b) => { if (act === 'opt') finish(options[+b.dataset.i].value); }, null, () => finish(null));
+    });
+  }
+
+  /** items: [value, label, note] */
+  function askMenu(title, items) {
+    return new Promise((resolve) => {
+      const finish = (v) => { closeDialog(); resolve(v); };
+      dialog(head(title) + `<div class="dlg-body menu">${items.map(([v, label, note]) => `<div class="prow"><button type="button" class="pick" data-act="item" data-v="${v}">${U.esc(label)}<small>${U.esc(note)}</small></button></div>`).join('')}</div>`,
+        (act, b) => { if (act === 'item') finish(b.dataset.v); }, null, () => resolve(null));
     });
   }
 
@@ -392,8 +402,8 @@
       }
       case 'split-draft': {
         const e = ui.eff[i];
-        const text = await askSteps({ title: e.title, path: e.path, estimateMin: e.estimateMin, bet: { weight: 1 } }, () => e.end, (ov(i).steps || ''), 'Use these steps', true);
-        if (text != null) { ov(i).steps = text; refreshCards(); }
+        const r = await stepEditor(draftParent(e), { live: () => ui.eff[i].end, rows: ov(i).steps });
+        if (r) { ov(i).steps = r.rows; refreshCards(); }
         return;
       }
       case 'why': ui.why[i] = !ui.why[i]; return renderComposer();
@@ -504,62 +514,117 @@
     draw();
   }
 
+  const durText = (m) => (!m ? '' : m < 60 ? `${m}m` : m % 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m / 60}h`);
+  const capital = (s) => { s = s.trim(); return s.charAt(0).toUpperCase() + s.slice(1); };
+
   /**
-   * One step per line. parentEnd(): deadline of a live parent, or null: then steps need their own.
-   * Resolves to the text, or { text, end } when the parent is lost. optional: an empty list is fine (removes the steps).
+   * Edit the steps of a draft or a task: a name and a time per step.
+   * o.live(): deadline of a live parent; leave it out when the parent is lost, then the editor asks for one.
+   * o.rows: starting rows ({ id?, title, estimateMin, locked?, cost? }). o.end: deadline to use if none is picked. o.note: text on top.
+   * Resolves to { rows, all, end() } or null. rows leaves out removed steps; all can be used to reopen the editor.
    */
-  function askSteps(parent, parentEnd, text, okLabel, optional, note) {
+  function stepEditor(parent, o) {
     return new Promise((resolve) => {
+      const blank = () => ({ title: '', time: '' });
+      const rows = (o.rows || []).map((r) => Object.assign({ time: durText(r.estimateMin) }, r));
+      const had = rows.length > 0;
+      if (!had) rows.push(blank(), blank());
       let sel = null, typed = '', done = false;
-      const needEnd = parentEnd() == null;
       const finishWith = (v) => { if (done) return; done = true; closeDialog(); resolve(v); };
-      const area = () => el.dlg.querySelector('#steps');
-      const priced = () => {
-        const now = Date.now();
-        return K.priceSteps(state, parent, DY.parseSteps(area().value, state, new Date(now)), now, parentEnd(), needEnd ? whenEnd(sel, typed, now) : null);
+      const $d = (s) => el.dlg.querySelector(s);
+      const used = (r) => !r.removed && (r.id || r.title.trim() || r.time.trim());
+      const endAt = () => (o.live ? null : whenEnd(sel, typed, Date.now()) || (sel || typed ? null : o.end || null));
+
+      const read = () => rows.filter(used).map((r) => ({ id: r.id, title: capital(r.title), estimateMin: r.time.trim() ? parseDur(r.time) : null, path: r.path, bad: !!r.time.trim() && !parseDur(r.time), src: r }));
+      const update = () => {
+        const now = Date.now(), list = read(), liveEnd = o.live ? o.live() : null, end = endAt();
+        const b = K.budget(state, parent, list, now, liveEnd || end);
+        const priced = K.plan(state, parent, list, now, liveEnd, end).rows;
+        rows.forEach((r, i) => {
+          const n = $d(`[data-row="${i}"]`), j = list.findIndex((x) => x.src === r), x = list[j];
+          const err = x && (x.bad ? 'Write the time like 30m or 1.5h' : !x.title ? 'Give this step a name' : '');
+          n.classList.toggle('over', !!x && (x.bad || (b.over && !r.locked && !!x.estimateMin)));
+          n.querySelector('.hint').innerHTML = r.removed ? U.esc(r.cost ? `Will be given up: −${Math.round(r.cost)} Elo` : 'Will be removed') : !x ? '' : err ? U.esc(err)
+            : (priced[j].bet ? U.short(priced[j].bet) : 'Pick a deadline below') + (r.locked ? ' · time is fixed' : '');
+        });
+        $d('.total').textContent = b.max == null ? '' : `${durText(b.used) || '0m'} of ${durText(b.max) || '0m'}${parent.estimateMin ? '' : ' left until the deadline'}${b.over ? '. That is more than the whole task.' : ''}`;
+        $d('.total').classList.toggle('loss', b.over);
+        if (!o.live) $d('.rp-when').innerHTML = whenChips(typed ? null : sel, false);
+        const cost = rows.reduce((s, r) => s + (r.removed && r.cost || 0), 0);
+        $d('[data-act=ok]').textContent = cost ? `Save for ${Math.round(cost)} Elo` : 'Save steps';
+        $d('[data-act=ok]').disabled = b.over || list.some((x) => x.bad || !x.title) || priced.some((x) => !x.bet) || !(list.length || had);
       };
-      const draw = () => {
-        const list = priced();
-        if (needEnd) el.dlg.querySelector('.rp-when').innerHTML = whenChips(typed ? null : sel, false);
-        el.dlg.querySelector('.rp-odds').innerHTML = list.length ? U.stepList(list, new Date()) : '';
-        el.dlg.querySelector('[data-act=ok]').disabled = !(list.length ? list.every((s) => s.bet) : optional && text);
+      const field = (label, name, r, off) => `<label class="tf"><input type="text" autocomplete="off" name="${name}" value="${U.esc(name === 'time' ? r.time : r.title)}" placeholder=" " ${off ? 'disabled' : ''} ${name === 'time' ? 'autocapitalize="off"' : 'enterkeyhint="next"'}><span>${label}</span></label>`;
+      const drawRows = (focus) => {
+        $d('.rows').innerHTML = rows.map((r, i) => `<div class="erow ${r.removed ? 'removed' : ''}" data-row="${i}">${field(`Step ${i + 1}`, 'title', r, r.removed)}${field('Time', 'time', r, r.removed || r.locked)}
+          <button type="button" class="icon-btn" data-act="toggle-row" data-i="${i}" aria-label="${r.removed ? 'Keep' : 'Remove'} step ${i + 1}">${DY.icon(r.removed ? 'undo' : 'close')}</button><div class="hint"></div></div>`).join('') + '<button hidden></button>';
+        update();
+        if (focus != null) { const n = $d(`[data-row="${focus}"] input`); if (n) n.focus(); }
       };
-      const half = parent.estimateMin ? ` ~${Math.max(5, Math.round(parent.estimateMin / 2))}m` : '';
-      dialog(head('Split into steps') +
-        `<div class="muted">${U.esc(note || `Steps of “${parent.title}” share an extra half stake. The main bet stays as it is.`)}</div>
-        <div class="dlg-body"><label class="tf area"><textarea id="steps" rows="4" placeholder=" " spellcheck="false">${U.esc(text)}</textarea><span>One step per line, like “outline by 5pm ~30m”</span></label>
-          <div class="grid-chips"><button type="button" class="chip" data-act="halves">Halves</button></div>
-          ${needEnd ? `<div><div class="ask-h">Deadline for steps without one</div><div class="grid-chips rp-when"></div>${U.field('Or type one', 'id="rp-text" autocapitalize="off"', '', 'fri 5pm, in 3 hours')}</div>` : ''}
-          <div class="rp-odds" aria-live="polite"></div></div>
+      const add = () => { rows.push(blank()); drawRows(rows.length - 1); };
+
+      dialog(head(had ? 'Edit steps' : 'Split into steps') + `<div class="muted">“${U.esc(parent.title)}”. ${U.esc(o.note || 'Steps share an extra half stake, the main bet stays as it is.')}</div>
+        <div class="dlg-body"><form class="rows"></form>
+          <div class="total" aria-live="polite"></div>
+          <div class="grid-chips"><button type="button" class="chip" data-act="add-row">${DY.icon('add')}Add step</button>${had ? '' : '<button type="button" class="chip" data-act="halves">Halves</button>'}</div>
+          ${o.live ? '' : `<div><div class="ask-h">Deadline for ${o.end ? 'new steps' : 'the steps'}</div><div class="grid-chips rp-when"></div>${U.field('Or type one', 'id="rp-text" autocapitalize="off"', '', 'fri 5pm, in 3 hours')}</div>`}</div>
         <div class="actions"><button type="button" class="btn text" data-act="close">Cancel</button>
-          <button type="button" class="btn filled" data-act="ok">${U.esc(okLabel)}</button></div>`,
+          <button type="button" class="btn filled" data-act="ok">Save steps</button></div>`,
         (act, b) => {
-          if (act === 'halves') area().value = [`${parent.title}, first half${half}`, `${parent.title}, second half${half}`].join('\n');
-          else if (act === 'when') { sel = b.dataset.v; typed = ''; el.dlg.querySelector('#rp-text').value = ''; }
-          else if (act === 'ok') return finishWith(needEnd ? { text: area().value, end: () => whenEnd(sel, typed, Date.now()) } : area().value);
-          draw();
+          if (act === 'add-row' || act === 'submit') return add();
+          if (act === 'toggle-row') {
+            const i = +b.dataset.i;
+            if (rows[i].id) rows[i].removed = !rows[i].removed; else rows.splice(i, 1);
+            return drawRows();
+          }
+          if (act === 'halves') {
+            const half = durText(Math.floor((parent.estimateMin || 0) / 2));
+            rows.splice(0, rows.length, { title: `${parent.title}, first half`, time: half }, { title: `${parent.title}, second half`, time: half });
+            return drawRows();
+          }
+          if (act === 'when') { sel = b.dataset.v; typed = ''; $d('#rp-text').value = ''; }
+          if (act === 'ok') return finishWith({ rows: read().map(({ id, title, estimateMin, path }) => ({ id, title, estimateMin, path })), all: rows, end: endAt });
+          update();
         },
-        (ev) => { if (ev.target.id === 'rp-text') typed = ev.target.value.trim(); draw(); }, () => finishWith(null));
-      draw();
-      if (!matchMedia('(pointer: coarse)').matches) setTimeout(() => area() && area().focus(), 30);
+        (ev) => {
+          const n = ev.target.closest('[data-row]');
+          if (n) rows[+n.dataset.row][ev.target.name] = ev.target.value;
+          else if (ev.target.id === 'rp-text') typed = ev.target.value.trim();
+          update();
+        }, () => finishWith(null));
+      el.dlg.querySelector('.rows').addEventListener('paste', (ev) => {      // a pasted list becomes one row per line
+        const text = ev.clipboardData.getData('text'), n = ev.target.closest('[data-row]');
+        if (ev.target.name !== 'title' || !/\n/.test(text.trim())) return;
+        ev.preventDefault();
+        const at = +n.dataset.row, fresh = DY.parseSteps(text, state, new Date()).map((s) => ({ title: s.title, time: durText(s.estimateMin), path: s.path }));
+        rows.splice(rows[at].id || rows[at].title.trim() ? at + 1 : at, rows[at].id || rows[at].title.trim() ? 0 : 1, ...fresh);
+        drawRows();
+      });
+      drawRows(!matchMedia('(pointer: coarse)').matches && !had ? 0 : null);
     });
   }
 
-  async function splitTask(t) {
+  async function editTaskSteps(t) {
     const due = K.isDue(state, t, Date.now()), live = t.status === 'open' && !due;
-    const note = live ? null : (due ? `This attempt is lost: −${Math.round(DY.elo.lossOf(t.bet))} Elo. ` : '') + `The steps of “${t.title}” share one full stake.`;
-    // a due parent is priced as already lost
-    const parentEnd = () => (live ? DY.session.taskEnd(state, t) : null);
-    const r = await askSteps(t, parentEnd, '', 'Bet on the steps', false, note);
-    if (!r) return;
-    const now = Date.now();
-    try {
-      const specs = DY.parseSteps(live ? r : r.text, state, new Date(now)), end = live ? null : r.end();
-      if (!live && specs.some((s) => !((s.end || end) > now))) throw new Error('Every step needs a deadline in the future');
-      if (t.status === 'open' && !live) lose(t, 'continued');
-      const made = K.split(state, t, specs, now, end);
-      toast(`${made.length} step${made.length > 1 ? 's' : ''} added.`);
-    } catch (err) { toast(err.message, 4000); }
+    const open = K.steps(state, t.id).filter((s) => s.status === 'open');
+    const note = live ? null : (due ? `This attempt is lost: −${Math.round(DY.elo.lossOf(t.bet))} Elo. ` : '') + 'Its steps share one full stake.';
+    let rows = open.map((s) => ({ id: s.id, title: s.title, estimateMin: s.estimateMin, locked: K.timeLocked(s, Date.now()), cost: K.removalCost(state, [s], Date.now()) }));
+    const lastEnd = Math.max(0, ...open.map((s) => DY.session.taskEnd(state, s)));
+    for (;;) {
+      const r = await stepEditor(t, { live: live ? () => DY.session.taskEnd(state, t) : null, rows, note, end: lastEnd > Date.now() ? lastEnd : null });
+      if (!r) return;
+      const now = Date.now(), gone = open.filter((s) => !r.rows.some((x) => x.id === s.id));
+      const cost = K.removalCost(state, gone, now);
+      if (cost && !(await askConfirm('Give up the removed steps?', 'Give up', `This costs ${Math.round(cost)} Elo.`))) { rows = r.all; continue; }
+      try {
+        const end = live ? null : r.end();
+        if (!live && r.rows.some((x) => !x.id) && !(end > now)) throw new Error('Pick a deadline in the future');
+        if (t.status === 'open' && !live) lose(t, 'continued');
+        K.editSteps(state, t, r.rows, now, end);
+        toast(cost ? `Steps saved. −${Math.round(cost)} Elo.` : 'Steps saved.');
+      } catch (err) { toast(err.message, 4000); rows = r.all; if (t.status === 'open') continue; }
+      break;
+    }
     setTab('bets');
     commit();
   }
@@ -582,10 +647,17 @@
         return commit();
       }
       case 'extend': case 'continue': case 'repeat': return replan(t, act);
-      case 'split': return splitTask(t);
+      case 'split': return editTaskSteps(t);
+      case 'open-step': ui.openStep = ui.openStep === t.id ? null : t.id; return renderAll();
+      case 'menu': {
+        const pick = await askMenu(t.title, [!K.isDue(state, t, now) && ['extend', 'Extend deadline', `costs ${Math.round(K.extendCost(t))} Elo`], ['recat', 'Change category', T.label(t.path)],
+          K.isFree(state, t, now) && ['cancel', 'Cancel bet', 'free in the first 5 minutes'], ['giveup', 'Give up', `costs ${Math.round(DY.elo.lossOf(t.bet))} Elo`]].filter(Boolean));
+        return pick && onViewAct(pick, b);
+      }
       case 'cancel': {
-        if (now - t.createdAt > 5 * MIN) { toast('Too late to cancel. Finish it or give up.'); return renderAll(); }
+        if (!K.isFree(state, t, now)) { toast('Too late to cancel. Finish it or give up.'); return renderAll(); }
         t.status = 'cancelled';
+        K.reweigh(state, t.parentId);
         DY.cat.unlearn(state, t.learned);
         toast('Bet cancelled.');
         return commit();
@@ -715,7 +787,7 @@
   function renderAll() {
     const now = Date.now();
     renderHeader(now);
-    el.views.bets.innerHTML = U.betsView(state, now);
+    el.views.bets.innerHTML = U.betsView(state, now, ui);
     el.views.history.innerHTML = U.historyView(state, new Date(now));
     const tree = U.treeView(state, ui.closed);
     el.views.tree.innerHTML = tree;
@@ -789,6 +861,7 @@
   });
   $('#main').addEventListener('toggle', (ev) => {
     const d = ev.target;
+    if (d.dataset && d.dataset.done) d.open ? ui.openDone.add(d.dataset.done) : ui.openDone.delete(d.dataset.done);
     if (d.dataset && d.dataset.node) d.open ? ui.closed.delete(d.dataset.node) : ui.closed.add(d.dataset.node);
   }, true);
   document.querySelectorAll('.tabs button').forEach((b) => b.addEventListener('click', () => setTab(b.dataset.tab)));
