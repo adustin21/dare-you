@@ -322,3 +322,9 @@ form.stack { display: grid; gap: 24px; }
 .menu .pick small { display: block; color: var(--md-sys-color-on-surface-variant); font: var(--md-sys-typescale-body-medium); }
 .step-x .more { gap: 0; margin-left: -8px; }
 .step-x .btn.text { padding: 0 8px; }
+
+/* ---------- update banner ---------- */
+.update { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 8px 16px; padding: 4px 4px 4px 16px; border-radius: var(--md-sys-shape-medium); background: var(--md-sys-color-secondary-container); color: var(--md-sys-color-on-secondary-container); }
+.update[hidden] { display: none; }
+.update .btn.text { color: inherit; }
+.version { margin: 16px 0 0; font: var(--md-sys-typescale-body-small); color: var(--md-sys-color-on-surface-variant); }

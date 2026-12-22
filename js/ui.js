@@ -339,7 +339,8 @@
       <div class="settings"><button type="button" class="btn" data-act="wizard">Setup wizard</button>
         <button type="button" class="btn outlined" data-act="export">Export</button>
         <button type="button" class="btn outlined" data-act="import">Import</button>
-        <button type="button" class="btn text danger" data-act="reset">Reset</button></div>`;
+        <button type="button" class="btn text danger" data-act="reset">Reset</button></div>
+      ${window.DY_VERSION ? `<p class="version">Version ${window.DY_VERSION}</p>` : ''}`;
   }
 
   DY.ui = { EXAMPLES, esc, field, pathHTML, pathAttr, readPath, pct, signed, sparkline, backdrop, odds, short, sheet, betsView, historyView, treeView };

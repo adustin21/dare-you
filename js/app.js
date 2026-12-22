@@ -943,6 +943,31 @@
   const onScroll = () => topBar.classList.toggle('scrolled', window.scrollY > 4);
   window.addEventListener('scroll', onScroll, { passive: true });
 
+  // ---------- updates ----------
+  /** Look for a new version now and whenever the app comes back to the front; offer a reload, never force one. */
+  function watchForUpdates() {
+    const sw = navigator.serviceWorker, bar = $('#update');
+    sw.addEventListener('message', (ev) => {
+      const v = ev.data && ev.data.version;
+      if (!v || v === window.DY_VERSION) return;
+      if (bar.hidden) bar.innerHTML = '<span></span><button type="button" class="btn text">Reload</button>';
+      bar.firstChild.textContent = `Version ${v} is ready.`;
+      bar.lastChild.onclick = () => location.reload();
+      bar.hidden = false;
+    });
+    sw.startMessages();
+    sw.register('sw.js', { updateViaCache: 'none' }).then((reg) => {
+      const check = () => {
+        if (document.visibilityState !== 'visible') return;
+        reg.update().catch(() => {});       // offline: try again next time
+        if (sw.controller) sw.controller.postMessage('version?');
+      };
+      document.addEventListener('visibilitychange', check);
+      setInterval(check, 60 * MIN);
+      check();
+    }).catch(() => {});
+  }
+
   // ---------- boot ----------
   DY.session.tick(state, Date.now());
   save();
@@ -952,7 +977,7 @@
   setInterval(liveTick, 1000);
   setInterval(slowTick, 15000);
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-    navigator.serviceWorker.register('sw.js').catch(() => {});
+    watchForUpdates();
   }
   if (!state.tree.children.length && !state.onboarded) wizard();
   DY.app = { get state() { return state; }, ui };
