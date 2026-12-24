@@ -4,7 +4,7 @@ A local-only, mobile-first app that bets against the user finishing their tasks.
 
 ## Every release
 - Raise the number in `js/version.js`. The page shows it, and `sw.js` uses it to offer "Version N is ready". Without a new number, installed apps don't announce the update.
-- Add new files to `SHELL` in `sw.js`, or the app breaks offline. A test compares the list with the real imports.
+- Add new modules to `SHELL` in `sw.js`, or the app breaks offline, and as a `modulepreload` link in `index.html`, or every launch gets slower. A test compares both lists with the real imports.
 
 ## Tests
 Modules don't load from `file://`, so everything needs a local server: `python3 -m http.server`, then open `/` or `/tests.html`. From the command line:
@@ -21,7 +21,7 @@ kill %1
 ## Structure
 Native ES modules, named exports only. `js/main.js` is the only entry point. No import cycles.
 
-**`js/logic/`** never touches the page and never imports from `js/ui/`. Import these as namespaces: `import * as Tree from '../logic/tree.js'`.
+**`js/logic/`** never touches the page and never imports from `js/ui/`. Import these as namespaces (`import * as Tree from '../logic/tree.js'`); a few helpers, such as `fmtDur` or `splitPath`, may be imported by name.
 - `analyze.js` is where an LLM will plug in later: the UI only uses `analyze` / `finalize` and the draft shape.
 - `parser.js` finds dates and estimates, `phrase.js` reads the sentence, `categorizer.js` ranks categories, `vocab.js` holds the verbs they share.
 - `tree.js`: categories. `tasks.js`: steps, attempts, extending, splitting. `elo.js`: odds and stakes. `session.js`: sessions and expiry.
@@ -29,7 +29,7 @@ Native ES modules, named exports only. `js/main.js` is the only entry point. No 
 
 **`js/ui/`**
 - `view-*.js` turn state into HTML strings, `html.js` has the shared pieces. Escape user text with `esc`.
-- `composer.js`: typing, draft cards, placing bets. `*-actions.js`: what the buttons do. A button's `data-act` is the key in the action table of its file; `main.js` sends clicks there.
+- `composer.js`: typing, draft cards, placing bets. `*-actions.js`: what the buttons do. A button's `data-act` is the key in an action table. `main.js` handles clicks in the views, `watchComposer` those on draft cards, and each dialog its own.
 - `state.js` holds the only copy of the state. Replace it with `setState`; after changing it, call `commit()` from `render.js`.
 - `dialogs.js`: `dialog`, and `ask*` for questions that return a promise.
 

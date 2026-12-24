@@ -412,8 +412,13 @@ async function appFiles() {
   return [...found].sort();
 }
 
-const files = await appFiles(), sw = await (await fetch('sw.js')).text();
+const textOf = async (file) => (await fetch(file)).text();
+const files = await appFiles(), sw = await textOf('sw.js'), page = await textOf('index.html');
 test('sw.js lists every script, or the app breaks offline', () => {
   const shell = [...sw.matchAll(/'(js\/[^']+)'/g)].map((m) => m[1]).filter((f, i, all) => all.indexOf(f) === i).sort();
   ok(files.length > 20, 'imports were not followed'); eq(shell, files);
+});
+test('index.html preloads every module, or launches get slower', () => {
+  const links = [...page.matchAll(/<link rel="modulepreload" href="([^"]+)">/g)].map((m) => m[1]).sort();
+  eq(links, files.filter((f) => f !== 'js/version.js'));
 });

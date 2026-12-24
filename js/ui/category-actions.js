@@ -68,7 +68,7 @@ async function okToMerge(from, to) {
     `There is already a “${other.name}” there. Bets, tags and subcategories will be combined.`);
 }
 
-/** Each resolves to false when nothing changed. */
+/** Resolving to false skips the save. A cancelled add or delete still saves, which changes nothing. */
 const nodeActions = {
   async add(path, name) {
     const names = await askText(`Add inside ${name}`, '', 'Topic, Topic / Subtopic');

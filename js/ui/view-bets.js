@@ -19,7 +19,7 @@ const isOpen = (t) => t.status === 'open';
 const betOf = (t) => ({ p: t.bet.p, win: Elo.winOf(t.bet), lose: Elo.lossOf(t.bet) });
 
 // ---------- pieces ----------
-/** Counts down by itself: main.js updates every [data-left]. */
+/** Counts down by itself: updateClocks in session-actions.js updates every [data-left]. */
 const leftSpan = (end, now) => `<span data-left data-end="${end}">${fmtLeft(end - now)} left</span>`;
 
 /** label: the task's name, for a timer in a step row; it stays short until the timer has run. */
