@@ -1,0 +1,51 @@
+/* Puts the views on the page. Call commit() after every change to the state. */
+import { fmtLeft } from '../logic/dates.js';
+import * as Session from '../logic/session.js';
+import { $$, el } from './dom.js';
+import { sparkline } from './html.js';
+import { icon } from './icons.js';
+import { save, state, ui } from './state.js';
+import { betsView } from './view-bets.js';
+import { historyView } from './view-history.js';
+import { treeView } from './view-tree.js';
+
+function sessionLabel(session, now) {
+  if (!session) return `${icon('hourglass_top')}Start session`;
+  const end = Session.endTime(session);
+  return `${icon('hourglass_top')}<span><span data-left data-end="${end}">${fmtLeft(end - now)}</span> left</span>`;
+}
+
+function renderHeader(now) {
+  const session = Session.active(state, now);
+  el.elo.textContent = Math.round(state.user.elo);
+  el.spark.innerHTML = sparkline(state.user.history);
+  el.pill.classList.toggle('live', !!session);
+  el.pill.innerHTML = sessionLabel(session, now);
+}
+
+export function renderAll() {
+  const now = Date.now();
+  renderHeader(now);
+  el.views.bets.innerHTML = betsView(state, now, ui);
+  el.views.history.innerHTML = historyView(state, new Date(now));
+  const tree = treeView(state, ui.closed);
+  el.views.tree.innerHTML = tree;
+  el.side.innerHTML = tree;
+}
+
+export function commit() {
+  save();
+  renderAll();
+}
+
+export function setTab(tab) {
+  if (tab === 'tree' && matchMedia('(min-width: 1000px)').matches) tab = 'bets';   // the tree is always there at the side
+  ui.tab = tab;
+  for (const b of $$('.tabs button')) {
+    const on = b.dataset.tab === tab;
+    b.classList.toggle('on', on);
+    if (on) b.setAttribute('aria-current', 'page');
+    else b.removeAttribute('aria-current');
+  }
+  for (const [name, view] of Object.entries(el.views)) view.hidden = name !== tab;
+}

@@ -235,6 +235,9 @@ export function learn(state, title, path, w) {
   return receipt;
 }
 
+/** What a bet keeps of learn()'s result, so unlearn() can take it back. */
+export const receipt = (learned) => learned.map(({ id, t, label }) => ({ id, t, label }));
+
 export function unlearn(state, receipt) {
   const byId = new Map(Tree.allPaths(state.tree).map(({ node }) => [node.id, node]));
   for (const r of receipt || []) { const n = byId.get(r.id); if (n && n.tags && n.tags[r.t]) bump(n, r.t, r.label, -1); }

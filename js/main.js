@@ -1,0 +1,78 @@
+/* Entry point: connects the page to the actions and starts the clocks. */
+import * as Session from './logic/session.js';
+import { onBetAction } from './ui/bet-actions.js';
+import { addRootCategory, openCategory } from './ui/category-actions.js';
+import { renderComposer, setText, watchComposer } from './ui/composer.js';
+import { chooseImport, exportData, resetData, watchData } from './ui/data-actions.js';
+import { $, $$, el } from './ui/dom.js';
+import { readPath } from './ui/html.js';
+import { icon } from './ui/icons.js';
+import { watchLayout } from './ui/layout.js';
+import { renderAll, setTab } from './ui/render.js';
+import { checkDeadlines, onSessionButton, updateClocks } from './ui/session-actions.js';
+import { save, state, ui } from './ui/state.js';
+import { watchForUpdates } from './ui/updates.js';
+import { wizard } from './ui/wizard.js';
+
+/** Buttons in the views that don't belong to a bet. */
+const pageActions = {
+  example(b) {
+    el.input.focus();
+    setText(b.textContent.trim());
+  },
+  'node-menu': (b) => openCategory(readPath(b.dataset.path)),
+  'add-root': addRootCategory,
+  wizard,
+  export: exportData,
+  import: chooseImport,
+  reset: resetData,
+};
+
+function onMainClick(ev) {
+  const b = ev.target.closest('[data-act]');
+  if (!b) return;
+  ev.preventDefault();
+  const { act, id } = b.dataset;
+  if (id) onBetAction(act, id);
+  else pageActions[act](b);
+}
+
+/** Remember what is folded, so drawing the views again keeps it. */
+function onToggle({ target: d }) {
+  const { done, node } = d.dataset;
+  if (done) ui.openDone[d.open ? 'add' : 'delete'](done);
+  if (node) ui.closed[d.open ? 'delete' : 'add'](node);
+}
+
+function drawIcons() {
+  el.clear.innerHTML = icon('close');
+  for (const b of $$('.tabs button')) {
+    const name = b.dataset.icon, filled = name === 'history' ? name : name + '-fill';
+    b.insertAdjacentHTML('afterbegin', `<span class="ind">${icon(name)}${icon(filled)}</span>`);
+  }
+}
+
+function watchPage() {
+  el.main.addEventListener('click', onMainClick);
+  el.main.addEventListener('toggle', onToggle, true);
+  el.pill.addEventListener('click', onSessionButton);
+  for (const b of $$('.tabs button')) b.addEventListener('click', () => setTab(b.dataset.tab));
+  const top = $('.top');
+  window.addEventListener('scroll', () => top.classList.toggle('scrolled', window.scrollY > 4), { passive: true });
+}
+
+watchComposer();
+watchPage();
+watchData();
+watchLayout();
+drawIcons();
+
+Session.tick(state, Date.now());
+save();
+setTab('bets');
+renderAll();
+renderComposer();
+setInterval(updateClocks, 1000);
+setInterval(checkDeadlines, 15000);
+watchForUpdates();
+if (!state.tree.children.length && !state.onboarded) wizard();

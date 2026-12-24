@@ -69,10 +69,13 @@ export function pretty(name) {
   return capital(ws.join(' '));
 }
 
-/** Typed path: "studies / df posts > paragraph" -> ["Studies", "DF posts", "Paragraph"] */
 /** Names are compared like this: case, spaces and punctuation don't count. */
 export const norm = (s) => String(s).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+/** Typed path: "studies / df posts > paragraph" -> ["Studies", "DF posts", "Paragraph"] */
 export const splitPath = (s) => String(s || '').split(/[\/>›]+/).map((x) => x.trim()).filter((x) => norm(x)).map(pretty);
+
+/** "A, B / C" -> ["A", "B / C"] */
+export const byComma = (s) => String(s || '').split(',').map((x) => x.trim()).filter(Boolean);
 
 const words = (s) => String(s).split(/\s+/).map((w) => w.replace(/['’]s$/i, '').replace(/^[^\p{L}\p{N}&]+|[^\p{L}\p{N}]+$/gu, (m) => (m === '&' ? m : ''))).filter(Boolean);
 export const tokens = (s) => String(s || '').split(/[^\p{L}\p{N}]+/u).filter((w) => w && !STOP.has(w.toLowerCase())).map((w) => ({ t: stem(w), label: w }));
