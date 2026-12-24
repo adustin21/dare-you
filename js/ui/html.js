@@ -1,0 +1,57 @@
+/* Small HTML builders shared by the views and the dialogs. Escape user text with esc(). */
+import * as Elo from '../logic/elo.js';
+
+const ENTITIES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+export const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ENTITIES[c]);
+
+/** A category path as an attribute value, and back. */
+export const pathAttr = (p) => esc(encodeURIComponent(JSON.stringify(p)));
+export const readPath = (s) => JSON.parse(decodeURIComponent(s));
+
+export const pct = (p) => Math.round(p * 100) + '%';
+export const signed = (x) => (x >= 0 ? '+' : '−') + Math.abs(Math.round(x));
+
+/** Join the parts that aren't empty. */
+export const dots = (parts) => parts.filter(Boolean).join(' · ');
+
+/** Path label with the levels that don't exist yet marked. */
+export const pathHTML = (path, newFrom) =>
+  path.map((s, i) => (i >= newFrom ? `<b class="new">+ ${esc(s)}</b>` : esc(s))).join(' › ');
+
+/** M3 filled text field with a floating label. attrs: raw attributes for the input. */
+export const field = (label, attrs, value, example) =>
+  `<label class="tf"><input type="text" autocomplete="off" ${attrs} value="${esc(value)}"` +
+  ` placeholder="${esc(example || ' ')}"><span>${esc(label)}</span></label>`;
+
+// ---------- odds and stakes ----------
+export const stakes = (b) =>
+  `win <b class="win">${signed(b.win)}</b> · lose <b class="loss">${signed(-b.lose)}</b>`;
+
+export const short = (b) =>
+  `${pct(b.p)} · <b class="win">${signed(b.win)}</b>/<b class="loss">${signed(-b.lose)}</b>`;
+
+/** Class for odds above or below even. */
+export const side = (p) => (p < 0.5 ? 'against' : 'for');
+
+/** Odds + stakes. tail: extra HTML after the stakes. below: extra HTML under them. */
+export function odds(b, tail, below) {
+  const verdict = Elo.verdict(b.p).replace(/^\d+%\.\s*/, '');
+  return `<div class="betbox ${side(b.p)}">
+      <div class="pct">${pct(b.p)}</div>
+      <div class="verdict">${esc(verdict)}</div>
+      <div class="stakes">${stakes(b)}${tail || ''}</div>${below || ''}</div>`;
+}
+
+/** Button for one bet. label: HTML. */
+export const taskButton = (act, t, label, cls) =>
+  `<button type="button" class="btn ${cls || 'text'}" data-act="${act}" data-id="${t.id}">${label}</button>`;
+
+/** The rating curve in the header, as an SVG path. */
+export function sparkline(history) {
+  const pts = history.slice(-30).map((h) => h.elo);
+  if (pts.length < 2) return '';
+  const min = Math.min(...pts), max = Math.max(...pts), span = max - min || 1;
+  const x = (i) => (i / (pts.length - 1) * 62 + 1).toFixed(1);
+  const y = (v) => (18 - (v - min) / span * 16).toFixed(1);
+  return `<path d="${pts.map((v, i) => `${i ? 'L' : 'M'}${x(i)},${y(v)}`).join('')}"/>`;
+}
