@@ -397,3 +397,23 @@ test('upgrade from v2 keeps the stakes of open bets', () => {
 });
 
 results.push(...Hierarchy.run(Hierarchy.dev), ...Hierarchy.run(Hierarchy.heldout));
+
+// ---------- release ----------
+/** Every file the app loads, found by following the imports from the entry point. */
+async function appFiles() {
+  const found = new Set(), queue = ['js/version.js', 'js/main.js'];
+  while (queue.length) {
+    const file = queue.pop();
+    if (found.has(file)) continue;
+    found.add(file);
+    const source = await (await fetch(file)).text(), base = new URL(file, 'http://x/');
+    for (const [, path] of source.matchAll(/^(?:import|export)\b[^;]*?from '(\.[^']+)';/gm)) queue.push(new URL(path, base).pathname.slice(1));
+  }
+  return [...found].sort();
+}
+
+const files = await appFiles(), sw = await (await fetch('sw.js')).text();
+test('sw.js lists every script, or the app breaks offline', () => {
+  const shell = [...sw.matchAll(/'(js\/[^']+)'/g)].map((m) => m[1]).filter((f, i, all) => all.indexOf(f) === i).sort();
+  ok(files.length > 20, 'imports were not followed'); eq(shell, files);
+});
