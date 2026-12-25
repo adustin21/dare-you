@@ -73,9 +73,9 @@ function openCard(state, t, now, stepsHTML) {
       `<div class="meta">No answer by ${esc(fmtWhen(end + DAY, now))} counts as a loss.</div>`
     : progressBar(t, now, end, Tasks.progress(state, t));
   const buttons = due
-    ? taskButton('failed', t, 'Failed', 'outlined') +
-      taskButton('continue', t, 'Continue') +
-      taskButton('done', t, 'I made it', 'filled end')
+    ? taskButton('continue', t, 'Continue') +
+      taskButton('failed', t, 'Failed', 'outlined end') +
+      taskButton('done', t, 'I made it', 'filled')
     : timerButton(t, now) + taskButton('split', t, splitLabel(state, t)) + taskButton('done', t, 'Done', 'filled end');
   const badge = `<span class="p-badge ${side(t.bet.p)}" title="My odds when you took the bet">${pct(t.bet.p)}</span>`;
   return `<article class="card ${due ? 'due' : urgent ? 'urgent' : ''}" data-id="${t.id}">

@@ -21,8 +21,8 @@ function row(t) {
   const bet = { win: Elo.winOf(t.bet), lose: Elo.lossOf(t.bet) };
   return `<div class="settle"><div class="settle-t"><span class="title">${esc(t.title)}</span>
       <div class="meta">I gave you ${pct(t.bet.p)} · ${stakes(bet)}</div>
-      <div class="act-row">${taskButton('failed', t, 'Failed', 'outlined')}${taskButton('continue', t, 'Continue')}
-        ${taskButton('done', t, 'I made it', 'filled end')}</div></div></div>`;
+      <div class="act-row">${taskButton('continue', t, 'Continue')}
+        ${taskButton('failed', t, 'Failed', 'outlined end')}${taskButton('done', t, 'I made it', 'filled')}</div></div></div>`;
 }
 
 /** Resolves to { act, id }, or null when closed. Closing is fine: the cards keep asking. */

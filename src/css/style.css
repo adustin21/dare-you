@@ -1375,6 +1375,9 @@ form.stack {
 .act-row .end {
   margin-left: auto;
 }
+.act-row .end + .btn {
+  margin-left: 4px; /* 8px between Failed and I made it */
+}
 .card .bar {
   margin: 12px 0 0;
 }
