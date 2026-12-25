@@ -139,7 +139,7 @@ const settledCard = (
   state,
   t,
   stepsHTML,
-) => `<article class="card"><div class="row"><span class="title">${esc(t.title)}</span>${result(t)}</div>
+) => `<article class="card" data-id="${t.id}"><div class="row"><span class="title">${esc(t.title)}</span>${result(t)}</div>
         <div class="meta">${t.status === 'won' ? 'Done' : 'Lost, now going step by step'} · ${esc(Tree.label(t.path))}</div>
         <div class="act-row">${taskButton('split', t, splitLabel(state, t))}</div>${stepsHTML}</article>`;
 

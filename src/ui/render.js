@@ -4,7 +4,7 @@ import * as Session from '../logic/session.js';
 import { $$, el } from './dom.js';
 import { sparkline } from './html.js';
 import { icon } from './icons.js';
-import { showElo } from './motion.js';
+import { drawBets, showElo } from './motion.js';
 import { save, state, ui } from './state.js';
 import { betsView } from './view-bets.js';
 import { historyView } from './view-history.js';
@@ -27,7 +27,9 @@ function renderHeader(now) {
 export function renderAll() {
   const now = Date.now();
   renderHeader(now);
-  el.views.bets.innerHTML = betsView(state, now, ui);
+  drawBets(() => {
+    el.views.bets.innerHTML = betsView(state, Date.now(), ui);
+  });
   el.views.history.innerHTML = historyView(state, new Date(now));
   const tree = treeView(state, ui.closed);
   el.views.tree.innerHTML = tree;

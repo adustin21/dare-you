@@ -166,11 +166,26 @@ m3e-button {
 .icon-btn {
   width: 48px;
   height: 48px;
-  border-radius: var(--md-sys-shape-full);
+  border-radius: 24px;
   flex: none;
   display: grid;
   place-items: center;
   color: var(--md-sys-color-on-surface-variant);
+}
+/* like the library's buttons, ours change shape while pressed */
+.icon-btn,
+.chip,
+.example {
+  transition: border-radius var(--md-sys-motion-fast-spatial);
+}
+.icon-btn:not(:disabled):active {
+  border-radius: var(--md-sys-shape-medium);
+}
+.chip:not(:disabled):active {
+  border-radius: 16px;
+}
+.example:active {
+  border-radius: var(--md-sys-shape-extra-large);
 }
 .link {
   font: inherit;
@@ -1048,19 +1063,19 @@ form.inline .tf {
 }
 /* ---------- the moments of the game (motion.js adds these classes once; a redraw drops them) ---------- */
 .locked {
-  animation: lock var(--md-sys-motion-slow-spatial);
+  animation: lock var(--md-sys-motion-default-spatial);
 }
 .locked .p-badge {
   animation: stamp var(--md-sys-motion-fast-spatial) 200ms backwards;
 }
 @keyframes lock {
   from {
-    transform: translateY(32px) scale(0.92);
+    transform: translateY(16px);
   }
 }
 @keyframes stamp {
   from {
-    transform: scale(1.8) rotate(-8deg);
+    transform: scale(0);
   }
 }
 .elo b.up {
@@ -1088,15 +1103,27 @@ form.inline .tf {
     transform: translateX(5px);
   }
 }
-/* a bet is settled: the page blurs, the card stays in front with the badge on it, then both leave */
+/* a bet is settled: the page blurs, the card stays in front with the badge on it, then it fades and the list closes up */
 .moment {
   position: fixed;
   inset: 0;
   z-index: 15;
-  background: color-mix(in srgb, var(--md-sys-color-scrim) 64%, transparent);
+}
+.moment > * {
+  transition: opacity var(--md-sys-motion-default-effects);
+}
+.moment.over {
+  pointer-events: none;
+}
+.moment.over > * {
+  opacity: 0;
+}
+.moment .scrim {
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--md-sys-color-scrim) 32%, transparent);
   backdrop-filter: blur(12px);
-  animation: dim var(--md-sys-motion-default-effects);
-  transition: opacity 300ms;
+  animation: appear var(--md-sys-motion-default-effects);
 }
 /* the rating counts in plain sight */
 body:has(> .moment) .top {
@@ -1104,30 +1131,32 @@ body:has(> .moment) .top {
   background: none;
   pointer-events: none;
 }
-body:has(> .moment) .btn.session {
-  visibility: hidden;
+.top .btn.session {
+  transition: opacity var(--md-sys-motion-default-effects);
 }
-body:has(> .moment) .elo:not(:has(b.up, b.down)) {
-  color: var(--dy-color-on-scrim);
+body:has(> .moment:not(.over)) .btn.session {
+  opacity: 0;
 }
 .moment .card {
   position: absolute;
   margin: 0;
-  transition: transform 300ms cubic-bezier(0.3, 0, 0.8, 0.15);
 }
 .moment .badge {
   position: absolute;
-  left: 50%;
-  top: var(--middle);
-  width: 200px;
-  height: 200px;
-  margin: -100px;
+  left: calc(var(--x) - var(--size) / 2);
+  top: calc(var(--y) - var(--size) / 2);
+  width: var(--size);
+  height: var(--size);
   font: var(--dy-type-odds);
-  animation: burst var(--md-sys-motion-slow-spatial) 120ms backwards;
+  font-size: calc(var(--size) * 0.28);
+  line-height: 1.1;
+  animation:
+    burst var(--md-sys-motion-slow-spatial) backwards,
+    appear var(--md-sys-motion-default-effects);
 }
 .moment .badge .icon {
-  width: 40px;
-  height: 40px;
+  width: calc(var(--size) * 0.2);
+  height: calc(var(--size) * 0.2);
 }
 .moment.won .badge .shape {
   animation: turn 1900ms linear;
@@ -1142,25 +1171,25 @@ body:has(> .moment) .elo:not(:has(b.up, b.down)) {
   border-radius: inherit;
   background: var(--dy-color-odds-against);
   opacity: 0.35;
-  animation: flash 500ms linear 200ms;
+  animation: appear var(--md-sys-motion-default-effects) 200ms backwards;
 }
-.moment.over {
-  opacity: 0;
+/* waits for the settled card to fade */
+.slid {
+  animation: slide var(--md-sys-motion-default-spatial) 150ms backwards;
 }
-.moment.won.over .card {
-  transform: translateY(-48px) scale(0.9);
+.arrives {
+  animation:
+    rise var(--md-sys-motion-default-spatial) 150ms backwards,
+    appear var(--md-sys-motion-default-effects) 150ms backwards;
 }
-.moment.lost.over .card {
-  transform: translateY(96px) rotate(4deg);
-}
-@keyframes dim {
+@keyframes appear {
   from {
     opacity: 0;
   }
 }
 @keyframes burst {
   from {
-    transform: scale(0) rotate(-90deg);
+    transform: translate(var(--from-x, 0), var(--from-y, 0)) scale(0.2);
   }
 }
 @keyframes turn {
@@ -1168,9 +1197,9 @@ body:has(> .moment) .elo:not(:has(b.up, b.down)) {
     transform: rotate(60deg);
   }
 }
-@keyframes flash {
+@keyframes slide {
   from {
-    opacity: 0.9;
+    transform: translateY(var(--from));
   }
 }
 

@@ -4,7 +4,11 @@ import { badge } from './graphics.js';
 
 const ROLL_MS = 600; // the rating counts to its new value
 const HOLD_MS = 1600; // and stays coloured this long; badges stay as long
-const LEAVE_MS = 300;
+const LEAVE_MS = 300; // then the card and the blur fade; --md-sys-motion-default-effects is shorter
+const BADGE = 200; // px, on a card with room for it
+const BADGE_MIN = 96;
+const HEADER = 72;
+const TOAST = 88; // the toast and its gap, above the dock
 
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -13,34 +17,81 @@ export function lockIn(ids) {
   for (const card of $$('#view-bets .card')) card.classList.toggle('locked', ids.includes(card.dataset.id));
 }
 
+let moment = null; // the one on screen: { draw, leave }
+
+/** Draw the open bets now, or as soon as the moment on screen ends: until then its card keeps its place in the list. */
+export function drawBets(draw) {
+  if (moment) moment.draw = draw;
+  else draw();
+}
+
+/** Draw, then let the cards that moved slide from where they were. An empty screen rises in. */
+function slideInto(draw) {
+  const cards = () => $$('#view-bets .card[data-id]');
+  const before = new Map(cards().map((c) => [c.dataset.id, c.getBoundingClientRect().top]));
+  draw();
+  for (const card of cards()) {
+    const from = before.get(card.dataset.id) - card.getBoundingClientRect().top;
+    if (!from) continue; // it stayed, or it is new (NaN)
+    card.style.setProperty('--from', `${from}px`);
+    card.classList.add('slid');
+  }
+  const empty = $('#view-bets .empty');
+  if (empty) empty.classList.add('arrives');
+}
+
+/** Where the badge goes: the middle of the part of the card you can see, no larger than fits inside it. */
+function badgeSpot(box, room) {
+  if (!box) return { x: innerWidth / 2, y: room / 2, size: BADGE };
+  const top = Math.max(box.top, HEADER);
+  let bottom = Math.min(box.bottom, room);
+  if (room - TOAST - top >= BADGE_MIN + 16) bottom = Math.min(bottom, room - TOAST); // clear of the toast
+  const size = Math.max(BADGE_MIN, Math.min(BADGE, bottom - top - 16, box.width - 16));
+  return { x: box.left + box.width / 2, y: (top + bottom) / 2, size };
+}
+
 /**
- * The page blurs, the bet's card stays in front of it with the badge on top, then both leave. A tap skips it.
+ * The page blurs and the bet's card stays in front of it. A win springs out of the button you pressed, a loss grows on the
+ * card and shakes it. Then the card fades and the list closes the gap. A tap skips it.
  * Call before drawing, while the card is still on the page. Resolves when it is over. The toast says the same in words.
  */
 export function showOutcome(t, delta) {
+  if (moment) moment.leave();
   const won = t.status === 'won',
     room = innerHeight - el.dock.offsetHeight;
-  const button = $(`#view-bets:not([hidden]) [data-id="${t.id}"]`);
-  const card = button && button.closest('.card'),
+  const buttons = $$('#view-bets:not([hidden]) [data-act]').filter((b) => b.dataset.id === t.id);
+  const card = buttons.length ? buttons[0].closest('.card') : null,
     box = card && card.getBoundingClientRect();
-  const visible = box && box.bottom > 80 && box.top < room;
+  const visible = box && box.bottom > HEADER && box.top < room;
   const div = document.createElement('div');
   div.className = `moment ${won ? 'won' : 'lost'}`;
   div.setAttribute('aria-hidden', 'true');
-  div.innerHTML = badge(won, delta);
-  const middle = visible ? (Math.max(box.top, 80) + Math.min(box.bottom, room)) / 2 : innerHeight / 2;
-  div.style.setProperty('--middle', `${Math.max(180, Math.min(middle, room - 210))}px`); // clear of the header and the toast
+  div.innerHTML = '<div class="scrim"></div>' + badge(won, delta);
+  const { x, y, size } = badgeSpot(visible && box, room);
+  const vars = { '--x': `${x}px`, '--y': `${y}px`, '--size': `${size}px` };
+  const done = won && visible && buttons.find((b) => b.dataset.act === 'done');
+  if (done) {
+    const from = done.getBoundingClientRect();
+    vars['--from-x'] = `${from.left + from.width / 2 - x}px`;
+    vars['--from-y'] = `${from.top + from.height / 2 - y}px`;
+  }
+  for (const [name, value] of Object.entries(vars)) div.style.setProperty(name, value);
   if (visible) {
     const copy = card.cloneNode(true);
+    copy.classList.remove('locked', 'slid');
     copy.inert = true;
     for (const side of ['left', 'top', 'width']) copy.style[side] = box[side] + 'px';
-    div.prepend(copy);
+    div.firstChild.after(copy);
+    card.style.visibility = 'hidden'; // the copy is in its place
   }
-  for (const old of $$('.moment')) old.click();
   document.body.append(div);
   return new Promise((resolve) => {
     const leave = () => {
       clearTimeout(timer);
+      const { draw } = moment;
+      moment = null;
+      if (draw) slideInto(draw);
+      else if (card) card.style.visibility = '';
       div.classList.add('over');
       setTimeout(() => {
         div.remove();
@@ -48,7 +99,8 @@ export function showOutcome(t, delta) {
       }, LEAVE_MS);
     };
     const timer = setTimeout(leave, HOLD_MS);
-    div.addEventListener('click', leave, { once: true });
+    moment = { draw: null, leave };
+    div.addEventListener('click', () => moment && moment.leave === leave && leave());
   });
 }
 
