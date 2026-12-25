@@ -12,7 +12,7 @@ import { el, toast } from './dom.js';
 import { choiceBar, esc, odds, pct } from './html.js';
 import { showOutcome } from './motion.js';
 import { commit, renderAll, setTab } from './render.js';
-import { state, ui } from './state.js';
+import { save, state, ui } from './state.js';
 import { stepEditor } from './step-editor.js';
 
 const lossText = (t) => Math.round(Elo.lossOf(t.bet));
@@ -21,6 +21,7 @@ const lossText = (t) => Math.round(Elo.lossOf(t.bet));
 function lose(t, reason, note) {
   const now = Date.now();
   const delta = Elo.resolve(state, t, 0, Elo.total(t, now) || null, now, reason);
+  save(); // before anything on screen can go wrong
   return showOutcome(t, delta, { head: 'I called it.', note });
 }
 
@@ -78,6 +79,7 @@ async function finish(t) {
     : t.bet.p < 0.5
       ? `You beat my ${pct(t.bet.p)} bet.`
       : 'As I expected.';
+  save();
   const shown = showOutcome(t, delta, { head: praise });
   commit();
   await shown;
@@ -112,6 +114,7 @@ const REPLAN = {
 
 const progressChoice = (current) =>
   choiceBar(
+    'How far did you get?',
     [0, 0.25, 0.5, 0.75].map((v) => ({
       label: v ? pct(v) : '0%',
       attrs: `data-act="prog" data-v="${v}"`,
@@ -162,7 +165,7 @@ function replan(t, mode) {
     Tasks.retry(state, t, prog, end, now, session ? session.id : null);
     return lost;
   };
-  const save = () => {
+  const place = () => {
     const now = Date.now(),
       end = whenEnd(picked, typed, now);
     let lost = null;
@@ -190,7 +193,7 @@ function replan(t, mode) {
       $d('#rp-text').value = '';
       draw();
     },
-    ok: save,
+    ok: place,
   };
   dialog(
     head(title) +

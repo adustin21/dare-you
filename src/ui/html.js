@@ -57,9 +57,9 @@ export function button(cls, attrs, label, iconName) {
   );
 }
 
-/** One choice out of a few short ones, as one connected bar. options: { label, attrs, on }. */
-export const choiceBar = (options) =>
-  '<m3e-button-group class="choice" variant="connected">' +
+/** One choice out of a few short ones, as one connected bar. name: for screen readers. options: { label, attrs, on }. */
+export const choiceBar = (name, options) =>
+  `<m3e-button-group class="choice" variant="connected" aria-label="${name}">` +
   options
     .map((o) => `<m3e-button variant="tonal" toggle ${o.on ? 'selected' : ''} ${o.attrs}>${o.label}</m3e-button>`)
     .join('') +

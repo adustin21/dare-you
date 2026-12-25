@@ -106,6 +106,7 @@ function suggestion(s, i) {
 
 function estimate(e, i, open) {
   const bar = choiceBar(
+    'Estimate',
     [15, 30, 60, 120, 240].map((m) => ({
       label: fmtDur(m),
       attrs: `data-act="set-est" data-i="${i}" data-min="${m}"`,
@@ -123,8 +124,12 @@ function deadlineOptions(e, i, session) {
   const option = (label, attrs) => ({ label, attrs: `data-act="set-dl" data-i="${i}" ${attrs}` });
   const none = e.deadline || e.newSessionMin;
   return (
-    choiceBar([option('in 30m', 'data-in="30"'), option('in 1h', 'data-in="60"'), option('in 2h', 'data-in="120"')]) +
-    choiceBar([option('today', 'data-eod="0"'), option('tomorrow', 'data-eod="1"')]) +
+    choiceBar('Deadline soon', [
+      option('in 30m', 'data-in="30"'),
+      option('in 1h', 'data-in="60"'),
+      option('in 2h', 'data-in="120"'),
+    ]) +
+    choiceBar('Deadline by day', [option('today', 'data-eod="0"'), option('tomorrow', 'data-eod="1"')]) +
     (none ? draftChip('chip', 'set-dl', i, session ? 'this session' : 'no deadline', 'data-none="1"') : '')
   );
 }
@@ -160,6 +165,7 @@ function deadline(e, i, open, state, now) {
     };
   }
   const sessions = choiceBar(
+    'Session that starts with the bet',
     [60, 120, 240].map((m) => ({ label: fmtDur(m), attrs: `data-act="set-session" data-i="${i}" data-min="${m}"` })),
   );
   return {

@@ -7,6 +7,7 @@ import { reanalyze, refreshCards } from './composer.js';
 import { askDuration } from './deadline-picker.js';
 import { askChoice, askConfirm } from './dialogs.js';
 import { $$, toast } from './dom.js';
+import { resultOpen } from './motion.js';
 import { commit, setTab } from './render.js';
 import { canSettleUp, settleUp } from './settle-up.js';
 import { state, ui } from './state.js';
@@ -46,6 +47,8 @@ export function onSessionButton() {
 }
 
 // ---------- time passes ----------
+let missed = []; // ran out while a result was open: the sheet asks at the next check
+
 /** Settle what ran out. Runs every 15 seconds, and at once when a countdown reaches zero. */
 export function checkDeadlines() {
   const { due, lost, changed } = Session.tick(state, Date.now());
@@ -65,7 +68,9 @@ export function checkDeadlines() {
     );
   }
   if (changed) commit();
-  if ((due.length || lost.length) && canSettleUp()) settleUp([...due, ...lost]);
+  const ask = [...missed.filter((t) => t.status === 'open'), ...due, ...lost];
+  missed = resultOpen() ? ask : [];
+  if (ask.length && canSettleUp()) settleUp(ask);
   if (ui.analysis) reanalyze(); // relative deadlines keep moving until you bet
 }
 

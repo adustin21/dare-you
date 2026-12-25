@@ -6,6 +6,7 @@ import { button, esc } from './html.js';
 const ROLL_MS = 600; // the rating counts to its new value
 const HOLD_MS = 1600; // and stays coloured this long
 const RESULT_MS = 3500; // the result screen closes by itself
+const DOUBLE_MS = 450; // a second tap on Done must not close it
 const TAP_MS = 300; // a longer press only pauses it
 const LEAVE_MS = 300;
 const GHOST_MS = 700; // the settled card is gone by then
@@ -19,7 +20,7 @@ export function lockIn(ids) {
 
 let result = null; // the result screen that is open: { draw }
 
-export const resultOpen = () => !!result;
+export const resultOpen = () => !!$('dialog.result'); // also while it fades
 
 /** Draw now, or as soon as the result screen closes: until then the settled card keeps its place behind it. */
 export function afterResult(draw) {
@@ -35,7 +36,7 @@ const cardOf = (t) => {
 
 /** Draw, fade out the old card where it was, and let the cards that moved slide from where they were. */
 function settle(card, draw) {
-  if (card && card.isConnected) {
+  if (card && card.isConnected && !calm()) {
     const box = card.getBoundingClientRect(),
       ghost = card.cloneNode(true);
     ghost.classList.remove('locked', 'slid');
@@ -60,8 +61,9 @@ function settle(card, draw) {
 
 /** Counts down on the bar, but not while a finger is on the screen or the page is hidden. */
 function countdown(screen, bar, onEnd) {
+  const opened = performance.now();
   let left = RESULT_MS,
-    last = performance.now(),
+    last = opened,
     pressed = 0,
     frame;
   const tick = (now) => {
@@ -84,7 +86,7 @@ function countdown(screen, bar, onEnd) {
   screen.addEventListener('pointercancel', release);
   screen.addEventListener('contextmenu', (ev) => ev.preventDefault()); // a long press on Android
   screen.addEventListener('click', (ev) => {
-    if (ev.detail && held > TAP_MS) return; // the end of a pause; a click from the keyboard has no detail
+    if (ev.detail && (held > TAP_MS || performance.now() - opened < DOUBLE_MS)) return; // the end of a pause; a click from the keyboard has no detail
     onEnd();
   });
   screen.addEventListener('keydown', (ev) => {
