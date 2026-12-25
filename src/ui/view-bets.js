@@ -73,8 +73,8 @@ function openCard(state, t, now, stepsHTML) {
       `<div class="meta">No answer by ${esc(fmtWhen(end + DAY, now))} counts as a loss.</div>`
     : progressBar(t, now, end, Tasks.progress(state, t));
   const buttons = due
-    ? taskButton('continue', t, 'Continue') +
-      taskButton('split', t, 'Split') +
+    ? taskButton('failed', t, 'Failed', 'outlined') +
+      taskButton('continue', t, 'Continue') +
       taskButton('done', t, 'I made it', 'filled end')
     : timerButton(t, now) + taskButton('split', t, splitLabel(state, t)) + taskButton('done', t, 'Done', 'filled end');
   const badge = `<span class="p-badge ${side(t.bet.p)}" title="My odds when you took the bet">${pct(t.bet.p)}</span>`;
@@ -88,19 +88,18 @@ function openCard(state, t, now, stepsHTML) {
 }
 
 function stepButtons(state, t, now, due) {
-  const giveUp = taskButton('giveup', t, 'Give up');
   if (due) {
     return (
       taskButton('done', t, 'I made it') +
+      taskButton('failed', t, 'Failed') +
       taskButton('continue', t, 'Continue') +
-      taskButton('split', t, 'Split') +
-      giveUp
+      taskButton('split', t, 'Split')
     );
   }
   return (
     taskButton('split', t, splitLabel(state, t)) +
     taskButton('extend', t, 'Extend') +
-    (Tasks.isFree(state, t, now) ? taskButton('cancel', t, 'Cancel bet') : giveUp)
+    (Tasks.isFree(state, t, now) ? taskButton('cancel', t, 'Cancel bet') : taskButton('giveup', t, 'Give up'))
   );
 }
 

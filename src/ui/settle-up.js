@@ -21,7 +21,7 @@ function row(t) {
   const bet = { win: Elo.winOf(t.bet), lose: Elo.lossOf(t.bet) };
   return `<div class="settle"><div class="settle-t"><span class="title">${esc(t.title)}</span>
       <div class="meta">I gave you ${pct(t.bet.p)} · ${stakes(bet)}</div>
-      <div class="act-row">${taskButton('giveup', t, 'Give up')}${taskButton('continue', t, 'Continue')}
+      <div class="act-row">${taskButton('failed', t, 'Failed', 'outlined')}${taskButton('continue', t, 'Continue')}
         ${taskButton('done', t, 'I made it', 'filled end')}</div></div></div>`;
 }
 

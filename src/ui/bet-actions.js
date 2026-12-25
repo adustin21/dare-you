@@ -1,4 +1,4 @@
-/* What you can do with a bet: finish, give up, get more time, edit its steps, cancel, move it to another category. */
+/* What you can do with a bet: finish, fail, give up, get more time, edit its steps, cancel, move it to another category. */
 import * as Cat from '../logic/categorizer.js';
 import { fmtDur, fmtWhen } from '../logic/dates.js';
 import * as Elo from '../logic/elo.js';
@@ -277,10 +277,21 @@ function toggleTimer(t) {
   commit();
 }
 
+const LOST_NOTE = 'You can repeat or split it from History.';
+
+/** Before the deadline: a question first, because the bet could still be won. */
 async function giveUp(t) {
   if (!(await askConfirm('Give up this bet?', 'Give up', `“${t.title}” costs you ${lossText(t)} Elo.`))) return;
   if (t.status !== 'open') return;
-  const shown = lose(t, 'gave up', 'You can repeat or split it from History.');
+  const shown = lose(t, 'gave up', LOST_NOTE);
+  commit();
+  await shown;
+}
+
+/** The plain answer to "Did you make it?", so no second question. */
+async function fail(t) {
+  if (t.status !== 'open') return;
+  const shown = lose(t, 'failed', LOST_NOTE);
   commit();
   await shown;
 }
@@ -310,14 +321,16 @@ async function changeCategory(t) {
 }
 
 async function menu(t) {
-  const now = Date.now();
+  const now = Date.now(),
+    due = Tasks.isDue(state, t, now); // then "Failed" is on the card
   const act = await askMenu(
     t.title,
     [
-      !Tasks.isDue(state, t, now) && ['extend', 'Extend deadline', `costs ${Math.round(Tasks.extendCost(t))} Elo`],
+      !due && ['extend', 'Extend deadline', `costs ${Math.round(Tasks.extendCost(t))} Elo`],
+      due && ['split', 'Split', 'try again in steps'],
       ['recat', 'Change category', Tree.label(t.path)],
       Tasks.isFree(state, t, now) && ['cancel', 'Cancel bet', 'free in the first 5 minutes'],
-      ['giveup', 'Give up', `costs ${lossText(t)} Elo`],
+      !due && ['giveup', 'Give up', `costs ${lossText(t)} Elo`],
     ].filter(Boolean),
   );
   if (act) return onBetAction(act, t.id);
@@ -332,6 +345,7 @@ const betActions = {
   timer: toggleTimer,
   done: finish,
   giveup: giveUp,
+  failed: fail,
   extend: (t) => replan(t, 'extend'),
   continue: (t) => replan(t, 'continue'),
   repeat: (t) => replan(t, 'repeat'),

@@ -21,7 +21,7 @@ function stats(state, done) {
 
 function outcome(t) {
   if (t.status === 'won') return 'Done';
-  return { expired: 'Expired', continued: 'Ran out of time' }[t.reason] || 'Gave up';
+  return { failed: 'Failed', expired: 'Expired', continued: 'Ran out of time' }[t.reason] || 'Gave up';
 }
 
 /** How one attempt ended. */

@@ -322,6 +322,10 @@ main {
   background: var(--md-sys-color-error-container);
   color: var(--md-sys-color-on-error-container);
 }
+.card.due .btn.outlined {
+  --m3e-outlined-button-label-text-color: currentColor;
+  --m3e-outlined-button-outline-color: currentColor;
+}
 .card:is(.urgent, .due) .btn.text,
 .step.due .btn.text,
 .update .btn.text {
