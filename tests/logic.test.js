@@ -311,7 +311,7 @@ test('extending costs half the loss and sets new odds', () => {
 });
 test('extending needs a later deadline and time left', () => {
   const s = freshState(); const t = bet(s, 'x', t0 + H); let n = 0;
-  try { Tasks.extend(s, t, 0, t0 + H, t0); } catch (e) { n++; } try { Tasks.extend(s, t, 0, t0 + 5 * H, t0 + 2 * H); } catch (e) { n++; } expect(n).toEqual(2); expect(s.user.elo).toEqual(1200);
+  try { Tasks.extend(s, t, 0, t0 + H, t0); } catch { n++; } try { Tasks.extend(s, t, 0, t0 + 5 * H, t0 + 2 * H); } catch { n++; } expect(n).toEqual(2); expect(s.user.elo).toEqual(1200);
 });
 test('new attempt: progress helps, standing still hurts', () => {
   const go = (prog) => { const s = freshState(); const t = bet(s, 'x', t0 + H, 60); t.timer.spentMs = 40 * M; Elo.resolve(s, t, 0, 40, t0 + H);
@@ -319,7 +319,7 @@ test('new attempt: progress helps, standing still hurts', () => {
   const none = go(0), half = go(0.5), most = go(0.75);
   expect(none.n.bet.p, 'stuck').toBeLessThan(none.base); expect(half.n.bet.p).toBeGreaterThan(half.base); expect(most.n.bet.p).toBeGreaterThan(half.n.bet.p); expect(most.n.bet.win).toBeLessThan(none.n.bet.win);
   expect(half.n.prevId).toEqual(half.t.id); near(half.n.carriedMin, 40); near(Elo.total(half.n, t0 + H), 40); expect(Tasks.attempts(half.s, half.t).length).toEqual(2);
-  let threw = false; try { Tasks.retry(half.s, half.t, 0, t0 + 3 * H, t0 + H); } catch (e) { threw = true; } expect(threw, 'one successor').toBeTruthy();
+  let threw = false; try { Tasks.retry(half.s, half.t, 0, t0 + 3 * H, t0 + H); } catch { threw = true; } expect(threw, 'one successor').toBeTruthy();
 });
 
 // ---------- steps ----------

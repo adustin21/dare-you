@@ -29,5 +29,5 @@ export async function watchForUpdates() {
     document.addEventListener('visibilitychange', check);
     setInterval(check, 60 * MIN);
     check();
-  } catch (e) { /* no service worker: the app still works, only without updates and offline use */ }
+  } catch { /* no service worker: the app still works, only without updates and offline use */ }
 }

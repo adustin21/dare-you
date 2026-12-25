@@ -248,7 +248,7 @@ export const cloud = (node) => Object.entries(node.tags || {}).map(([t, x]) => (
 
 /** Fuzzy type-ahead over all paths, names and tags ("cod" -> Work › Coding, "dc" -> Studies). */
 export function matchPaths(tree, q) {
-  const segsQ = q.split(/[\/>›]+/).map(Tree.norm).filter(Boolean);
+  const segsQ = q.split(/[/>›]+/).map(Tree.norm).filter(Boolean);
   if (!segsQ.length) return [];
   const last = segsQ[segsQ.length - 1], flat = segsQ.join('');
   const out = [];

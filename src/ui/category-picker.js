@@ -30,7 +30,7 @@ function creatable(query, level) {
 function searchResults(query, level) {
   const found = Cat.matchPaths(state.tree, query).map((p) => pickRow(p, esc(Tree.label(p))));
   const create = creatable(query, level).map((p) => pickRow(p, pathHTML(p, Tree.chain(state.tree, p).length - 1)));
-  return (/[\/>›]/.test(query) ? create.concat(found) : found.concat(create)).join('');   // a typed path means "make this"
+  return (/[/>›]/.test(query) ? create.concat(found) : found.concat(create)).join('');   // a typed path means "make this"
 }
 
 function childRow(node, level) {

@@ -72,7 +72,7 @@ export function pretty(name) {
 /** Names are compared like this: case, spaces and punctuation don't count. */
 export const norm = (s) => String(s).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
 /** Typed path: "studies / df posts > paragraph" -> ["Studies", "DF posts", "Paragraph"] */
-export const splitPath = (s) => String(s || '').split(/[\/>›]+/).map((x) => x.trim()).filter((x) => norm(x)).map(pretty);
+export const splitPath = (s) => String(s || '').split(/[/>›]+/).map((x) => x.trim()).filter((x) => norm(x)).map(pretty);
 
 /** "A, B / C" -> ["A", "B / C"] */
 export const byComma = (s) => String(s || '').split(',').map((x) => x.trim()).filter(Boolean);
@@ -114,7 +114,7 @@ export function parse(title, opts) {
     s.match(/^(?:for|in|on|at)\s+([^,]{1,40}),\s+(\S.*)$/i);
   let atStart = true;
   if (m) {
-    for (const seg of m[1].split(/[\/>›]+/)) { const c = container(nounPhrase(words(seg), false)); if (c) outer.push(c); }
+    for (const seg of m[1].split(/[/>›]+/)) { const c = container(nounPhrase(words(seg), false)); if (c) outer.push(c); }
     s = m[2]; atStart = false;
   }
 

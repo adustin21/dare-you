@@ -190,7 +190,7 @@ export function relocate(state, from, to) {
 export function checkName(name) {
   const n = String(name || '').trim().replace(/\s+/g, ' ');
   if (!norm(n)) throw new Error('Use at least one letter or number in the name');
-  if (/[\/>›]/.test(n)) throw new Error("A name can't contain / or >. Use “Move under…” to change its place");
+  if (/[/>›]/.test(n)) throw new Error("A name can't contain / or >. Use “Move under…” to change its place");
   return n;
 }
 
