@@ -11,6 +11,7 @@ import { askDuration, endOfDay } from './deadline-picker.js';
 import { el, isTouch, toast } from './dom.js';
 import { pct, readPath } from './html.js';
 import { autogrow, fitDock } from './layout.js';
+import { lockIn } from './motion.js';
 import { renderAll, setTab } from './render.js';
 import { save, state, ui } from './state.js';
 import { stepEditor } from './step-editor.js';
@@ -163,7 +164,7 @@ function placeOne(i, now) {
     now,
   );
   if (e.steps) Tasks.split(state, task, ui.ov[i].steps, now);
-  return { e, learned };
+  return { e, learned, id: task.id };
 }
 
 function placedMessage(placed) {
@@ -198,6 +199,7 @@ async function place(indices) {
   removeDrafts(indices.filter((i) => placed.some((x) => x.e === ui.eff[i])));
   setTab('bets');
   renderAll();
+  lockIn(placed.map((x) => x.id));
 }
 
 const readyDrafts = () => ui.eff.map((e, i) => (e.ready ? i : -1)).filter((i) => i >= 0);

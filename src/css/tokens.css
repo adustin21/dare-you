@@ -1,6 +1,8 @@
 /*
- * Material Design 3 tokens. Components in style.css use only these.
- * Colours: seed #e4572e, "vibrant" accents on "neutral" surfaces, from Google's material-color-utilities, standard contrast.
+ * Material 3 Expressive tokens. Components in style.css use only these.
+ * Colours: seed #e4572e, "vibrant" scheme from Google's material-color-utilities, standard contrast. The dark page is
+ * darker than the scheme's own surface, so cards and odds stand out.
+ * --dy-*: ours. The odds use the scheme's medium-contrast containers: loud on purpose, for my odds only.
  * success / info are custom colours harmonised with the seed (green #2a9d6f, blue #3a6ea5).
  */
 :root {
@@ -22,17 +24,17 @@
   --md-sys-color-error-container: #ffdad6;
   --md-sys-color-on-error-container: #93000a;
   --md-sys-color-surface: #fff8f6;
-  --md-sys-color-on-surface: #1e1b1a;
-  --md-sys-color-on-surface-variant: #4a4645;
+  --md-sys-color-on-surface: #271814;
+  --md-sys-color-on-surface-variant: #58413b;
   --md-sys-color-surface-container-lowest: #ffffff;
-  --md-sys-color-surface-container-low: #faf2f0;
-  --md-sys-color-surface-container: #f4ecea;
-  --md-sys-color-surface-container-high: #efe6e4;
-  --md-sys-color-surface-container-highest: #e9e1df;
-  --md-sys-color-outline: #7c7674;
-  --md-sys-color-outline-variant: #ccc5c3;
-  --md-sys-color-inverse-surface: #332f2f;
-  --md-sys-color-inverse-on-surface: #f7efed;
+  --md-sys-color-surface-container-low: #fff1ed;
+  --md-sys-color-surface-container: #ffe9e4;
+  --md-sys-color-surface-container-high: #ffe2db;
+  --md-sys-color-surface-container-highest: #f9dcd5;
+  --md-sys-color-outline: #8c716a;
+  --md-sys-color-outline-variant: #e0c0b7;
+  --md-sys-color-inverse-surface: #3d2c28;
+  --md-sys-color-inverse-on-surface: #ffede8;
   --md-sys-color-inverse-primary: #ffb5a0;
   --md-sys-color-scrim: #000000;
   --md-sys-color-success: #1c6c2f;
@@ -43,10 +45,18 @@
   --md-sys-color-on-info: #ffffff;
   --md-sys-color-info-container: #dae2ff;
   --md-sys-color-on-info-container: #294481;
+  --dy-color-odds-against: #cf2c27;
+  --dy-color-on-odds-against: #ffffff;
+  --dy-color-odds-for: #006e29;
+  --dy-color-on-odds-for: #ffffff;
 
   --md-ref-typeface: Roboto, system-ui, -apple-system, 'Segoe UI', 'Noto Sans', sans-serif;
-  --md-sys-typescale-headline-large: 400 32px/40px var(--md-ref-typeface);
-  --md-sys-typescale-headline-large-tracking: 0px;
+  --md-sys-typescale-display-medium-emphasized: 500 45px/52px var(--md-ref-typeface);
+  --md-sys-typescale-headline-small-emphasized: 500 24px/32px var(--md-ref-typeface);
+  --md-sys-typescale-title-large-emphasized: 500 22px/28px var(--md-ref-typeface);
+  --md-sys-typescale-title-medium-emphasized: 700 16px/24px var(--md-ref-typeface);
+  --md-sys-typescale-title-small-emphasized: 700 14px/20px var(--md-ref-typeface);
+  --md-sys-typescale-label-large-emphasized: 700 14px/20px var(--md-ref-typeface);
   --md-sys-typescale-headline-small: 400 24px/32px var(--md-ref-typeface);
   --md-sys-typescale-headline-small-tracking: 0px;
   --md-sys-typescale-title-large: 400 22px/28px var(--md-ref-typeface);
@@ -70,6 +80,7 @@
   --md-sys-shape-small: 8px;
   --md-sys-shape-medium: 12px;
   --md-sys-shape-large: 16px;
+  --md-sys-shape-large-increased: 20px;
   --md-sys-shape-extra-large: 28px;
   --md-sys-shape-full: 999px;
 
@@ -80,8 +91,80 @@
   --md-sys-state-focus: 0.1;
   --md-sys-state-pressed: 0.1;
 
-  --md-sys-motion-standard: 200ms cubic-bezier(0.2, 0, 0, 1);
-  --md-sys-motion-enter: 350ms cubic-bezier(0.05, 0.7, 0.1, 1);
+  /* The expressive springs from Compose, sampled. Spatial (may overshoot): position, size, shape. Effects: colour, opacity. */
+  --md-sys-motion-fast-spatial: 347ms
+    linear(
+      0,
+      0.098,
+      0.313,
+      0.555,
+      0.769,
+      0.929,
+      1.03,
+      1.081,
+      1.095,
+      1.086,
+      1.065,
+      1.042,
+      1.022,
+      1.007,
+      0.997,
+      0.992,
+      0.991,
+      0.992,
+      0.994,
+      0.996,
+      1
+    );
+  --md-sys-motion-default-spatial: 411ms
+    linear(
+      0,
+      0.065,
+      0.208,
+      0.376,
+      0.538,
+      0.677,
+      0.788,
+      0.871,
+      0.93,
+      0.969,
+      0.994,
+      1.007,
+      1.013,
+      1.015,
+      1.014,
+      1.012,
+      1.01,
+      1.007,
+      1.005,
+      1.003,
+      1
+    );
+  --md-sys-motion-slow-spatial: 567ms
+    linear(
+      0,
+      0.065,
+      0.208,
+      0.377,
+      0.538,
+      0.677,
+      0.788,
+      0.872,
+      0.93,
+      0.97,
+      0.994,
+      1.007,
+      1.013,
+      1.015,
+      1.014,
+      1.012,
+      1.01,
+      1.007,
+      1.005,
+      1.003,
+      1
+    );
+  --md-sys-motion-default-effects: 211ms linear(0, 0.207, 0.503, 0.719, 0.85, 0.923, 0.962, 0.981, 0.991, 0.996, 1);
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -101,18 +184,18 @@
     --md-sys-color-on-error: #690005;
     --md-sys-color-error-container: #93000a;
     --md-sys-color-on-error-container: #ffdad6;
-    --md-sys-color-surface: #161312;
-    --md-sys-color-on-surface: #e9e1df;
-    --md-sys-color-on-surface-variant: #ccc5c3;
-    --md-sys-color-surface-container-lowest: #100e0d;
-    --md-sys-color-surface-container-low: #1e1b1a;
-    --md-sys-color-surface-container: #221f1e;
-    --md-sys-color-surface-container-high: #2d2928;
-    --md-sys-color-surface-container-highest: #383433;
-    --md-sys-color-outline: #968f8e;
-    --md-sys-color-outline-variant: #4a4645;
-    --md-sys-color-inverse-surface: #e9e1df;
-    --md-sys-color-inverse-on-surface: #332f2f;
+    --md-sys-color-surface: #180b07;
+    --md-sys-color-on-surface: #f9dcd5;
+    --md-sys-color-on-surface-variant: #e0c0b7;
+    --md-sys-color-surface-container-lowest: #100503;
+    --md-sys-color-surface-container-low: #271814;
+    --md-sys-color-surface-container: #2b1c18;
+    --md-sys-color-surface-container-high: #372622;
+    --md-sys-color-surface-container-highest: #42312c;
+    --md-sys-color-outline: #a78a83;
+    --md-sys-color-outline-variant: #58413b;
+    --md-sys-color-inverse-surface: #f9dcd5;
+    --md-sys-color-inverse-on-surface: #3d2c28;
     --md-sys-color-inverse-primary: #b12e00;
     --md-sys-color-scrim: #000000;
     --md-sys-color-success: #89d98f;
@@ -123,5 +206,9 @@
     --md-sys-color-on-info: #0c2d69;
     --md-sys-color-info-container: #294481;
     --md-sys-color-on-info-container: #dae2ff;
+    --dy-color-odds-against: #ff5449;
+    --dy-color-on-odds-against: #000000;
+    --dy-color-odds-for: #47b25b;
+    --dy-color-on-odds-for: #000000;
   }
 }

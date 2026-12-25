@@ -4,6 +4,7 @@ import * as Session from '../logic/session.js';
 import { $$, el } from './dom.js';
 import { sparkline } from './html.js';
 import { icon } from './icons.js';
+import { showElo } from './motion.js';
 import { save, state, ui } from './state.js';
 import { betsView } from './view-bets.js';
 import { historyView } from './view-history.js';
@@ -17,7 +18,7 @@ function sessionLabel(session, now) {
 
 function renderHeader(now) {
   const session = Session.active(state, now);
-  el.elo.textContent = Math.round(state.user.elo);
+  showElo(state);
   el.spark.innerHTML = sparkline(state.user.history);
   el.pill.classList.toggle('live', !!session);
   el.pill.innerHTML = sessionLabel(session, now);

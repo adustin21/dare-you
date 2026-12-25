@@ -30,6 +30,7 @@ Native ES modules, named exports only. `src/main.js` is the page's only entry po
 - `view-*.js` turn state into HTML strings, `html.js` has the shared pieces. Escape user text with `esc`.
 - `composer.js`: typing, draft cards, placing bets. `*-actions.js`: what the buttons do. A button's `data-act` is the key in an action table. `main.js` handles clicks in the views, `watchComposer` those on draft cards, and each dialog its own.
 - `state.js` holds the only copy of the state. Replace it with `setState`; after changing it, call `commit()` from `render.js`.
+- `motion.js`: a bet locking in, and the rating counting up or down.
 - `dialogs.js`: `dialog`, and `ask*` for questions that return a promise.
 
 `src/css/`: `tokens.css` and `style.css`.
@@ -45,7 +46,9 @@ Native ES modules, named exports only. `src/main.js` is the page's only entry po
 - **Category names** are compared with `Tree.norm`, which ignores case and punctuation. After any rename, move, merge or delete, task paths and unplaced drafts must follow (`Tree.follow`, `draftsFollow`).
 
 ## Design
-- Material Design 3. Use the tokens in `src/css/tokens.css`, never raw colours. Tap targets are at least 48px.
+- Material 3 Expressive, in plain CSS. Use the tokens in `src/css/tokens.css`, never raw colours. Tap targets are at least 48px.
+- Motion: `spatial` springs for position, size and shape, `effects` for colour and opacity. The views are redrawn often, so one-time animations are classes that `motion.js` adds after drawing, never part of the HTML.
+- The dark page colour is also in `index.html` (`theme-color`) and `public/manifest-dark.json`.
 - Bet cards stay calm: one row of buttons, everything else in the ⋮ menu. Steps are rows, not nested cards.
 - No browser pop-ups (`prompt`, `confirm`); use `src/ui/dialogs.js`.
 - Placeholders and examples use generic words.

@@ -1,4 +1,4 @@
-/* Material Design 3 components, mobile first. Colours, type, shape and motion come from tokens.css. */
+/* Material 3 Expressive components, mobile first. Colours, type, shape and motion come from tokens.css. */
 * {
   box-sizing: border-box;
 }
@@ -59,7 +59,7 @@ button::before {
   background: currentColor;
   opacity: 0;
   pointer-events: none;
-  transition: opacity var(--md-sys-motion-standard);
+  transition: opacity var(--md-sys-motion-default-effects);
 }
 @media (hover: hover) {
   button:not(:disabled):hover::before {
@@ -92,7 +92,7 @@ button:disabled {
   min-height: 64px;
   padding: calc(8px + env(safe-area-inset-top)) 16px 8px;
   background: var(--md-sys-color-surface);
-  transition: background var(--md-sys-motion-standard);
+  transition: background var(--md-sys-motion-default-effects);
 }
 .top.scrolled {
   background: var(--md-sys-color-surface-container);
@@ -107,8 +107,11 @@ button:disabled {
   color: var(--md-sys-color-on-surface-variant);
 }
 .elo b {
-  font: var(--md-sys-typescale-headline-small);
+  font: var(--md-sys-typescale-headline-small-emphasized);
   font-variant-numeric: tabular-nums;
+  padding: 0 6px;
+  margin: 0 -4px;
+  border-radius: var(--md-sys-shape-small);
 }
 #spark path {
   fill: none;
@@ -126,7 +129,8 @@ button:disabled {
   gap: 8px;
   min-height: 48px;
   padding: 0 24px;
-  border-radius: var(--md-sys-shape-full);
+  border-radius: 24px; /* half the height and not "full", so the change of shape on press is visible from the start */
+  transition: border-radius var(--md-sys-motion-fast-spatial);
   font: var(--md-sys-typescale-label-large);
   letter-spacing: var(--md-sys-typescale-label-large-tracking);
   background: var(--md-sys-color-secondary-container);
@@ -135,6 +139,9 @@ button:disabled {
 .btn .icon {
   width: 20px;
   height: 20px;
+}
+.btn:not(:disabled):active {
+  border-radius: var(--md-sys-shape-small);
 }
 .btn.filled {
   background: var(--md-sys-color-primary);
@@ -291,7 +298,7 @@ main {
 .card,
 .draft,
 .stat {
-  border-radius: var(--md-sys-shape-medium);
+  border-radius: var(--md-sys-shape-large-increased);
 }
 .card {
   background: var(--md-sys-color-surface-container-low);
@@ -312,7 +319,7 @@ main {
   gap: 8px;
 }
 .title {
-  font: var(--md-sys-typescale-title-medium);
+  font: var(--md-sys-typescale-title-medium-emphasized);
   letter-spacing: var(--md-sys-typescale-title-medium-tracking);
   overflow-wrap: anywhere;
 }
@@ -321,7 +328,7 @@ main {
   margin-top: 4px;
 }
 .p-badge {
-  font: var(--md-sys-typescale-label-large);
+  font: var(--md-sys-typescale-title-medium-emphasized);
   font-variant-numeric: tabular-nums;
   padding: 4px 12px;
   border-radius: var(--md-sys-shape-small);
@@ -339,24 +346,31 @@ main {
   background: var(--md-sys-color-error);
   color: var(--md-sys-color-on-error);
 }
+/* linear progress: what is done, a gap, the rest of the track with a stop dot at its end */
 .bar {
+  --done: var(--md-sys-color-primary);
+  --rest: var(--md-sys-color-secondary-container);
+  display: flex;
+  gap: 4px;
   height: 4px;
-  border-radius: 2px;
-  background: var(--md-sys-color-secondary-container);
   margin: 16px 0 12px;
   overflow: hidden;
 }
 .bar i {
-  display: block;
-  height: 100%;
+  flex: none;
+  min-width: 4px; /* a dot at 0% */
   border-radius: 2px;
-  background: var(--md-sys-color-primary);
+  background: var(--done);
+}
+.bar::after {
+  content: '';
+  flex: 1;
+  border-radius: 2px;
+  background: radial-gradient(circle at calc(100% - 2px) 50%, var(--done) 2px, transparent 2.5px) var(--rest);
 }
 .card.urgent .bar {
-  background: var(--md-sys-color-surface);
-}
-.card.urgent .bar i {
-  background: var(--md-sys-color-error);
+  --done: var(--md-sys-color-error);
+  --rest: var(--md-sys-color-surface);
 }
 .actions {
   display: flex;
@@ -386,7 +400,7 @@ main {
 }
 .stat b {
   display: block;
-  font: var(--md-sys-typescale-headline-small);
+  font: var(--md-sys-typescale-headline-small-emphasized);
   font-variant-numeric: tabular-nums;
 }
 .stat span {
@@ -399,7 +413,7 @@ main {
   color: var(--md-sys-color-on-surface-variant);
 }
 .empty b {
-  font: var(--md-sys-typescale-title-large);
+  font: var(--md-sys-typescale-headline-small-emphasized);
   color: var(--md-sys-color-on-surface);
 }
 .examples {
@@ -435,7 +449,7 @@ main {
   padding: 16px 16px 0;
   overscroll-behavior: contain;
   border-radius: inherit;
-  animation: rise var(--md-sys-motion-enter);
+  animation: rise var(--md-sys-motion-default-spatial);
 }
 @keyframes rise {
   from {
@@ -554,7 +568,6 @@ main {
   width: 56px;
   height: 32px;
   border-radius: var(--md-sys-shape-large);
-  transition: background var(--md-sys-motion-standard);
 }
 .tabs .ind .icon + .icon,
 .tabs .on .ind .icon:first-child {
@@ -566,9 +579,24 @@ main {
 .tabs .on {
   color: var(--md-sys-color-secondary);
 }
+.tabs .ind .icon {
+  position: relative;
+}
 .tabs .on .ind {
-  background: var(--md-sys-color-secondary-container);
   color: var(--md-sys-color-on-secondary-container);
+}
+.tabs .on .ind::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--md-sys-color-secondary-container);
+  animation: widen var(--md-sys-motion-fast-spatial);
+}
+@keyframes widen {
+  from {
+    transform: scaleX(0.5);
+  }
 }
 body.kbd .tabs {
   display: none;
@@ -645,13 +673,21 @@ body.kbd .tabs {
   border-radius: var(--md-sys-shape-large);
   margin-top: 16px;
 }
+.betbox.against {
+  background: var(--dy-color-odds-against);
+  color: var(--dy-color-on-odds-against);
+}
+.betbox.for {
+  background: var(--dy-color-odds-for);
+  color: var(--dy-color-on-odds-for);
+}
 .betbox .pct {
   grid-row: span 2;
-  font: var(--md-sys-typescale-headline-large);
+  font: var(--md-sys-typescale-display-medium-emphasized);
   font-variant-numeric: tabular-nums;
 }
 .betbox .verdict {
-  font: var(--md-sys-typescale-title-small);
+  font: var(--md-sys-typescale-title-small-emphasized);
 }
 .betbox :is(.win, .loss, .link) {
   color: inherit;
@@ -709,7 +745,7 @@ body.kbd .tabs {
   width: 24px;
   flex: none;
   color: var(--md-sys-color-on-surface-variant);
-  transition: transform var(--md-sys-motion-standard);
+  transition: transform var(--md-sys-motion-fast-spatial);
 }
 details[open] > summary .tw {
   transform: rotate(90deg);
@@ -769,7 +805,7 @@ details[open] > summary .tw {
 }
 .tf input::placeholder {
   color: transparent;
-  transition: color var(--md-sys-motion-standard);
+  transition: color var(--md-sys-motion-default-effects);
 }
 .tf input:focus::placeholder {
   color: var(--md-sys-color-on-surface-variant);
@@ -786,8 +822,8 @@ details[open] > summary .tw {
   overflow: hidden;
   text-overflow: ellipsis;
   transition:
-    top var(--md-sys-motion-standard),
-    font-size var(--md-sys-motion-standard);
+    top var(--md-sys-motion-default-effects),
+    font-size var(--md-sys-motion-default-effects);
 }
 .tf input:placeholder-shown:not(:focus) + span {
   top: 16px;
@@ -820,7 +856,7 @@ dialog.sheet-dlg {
   background: var(--md-sys-color-surface-container-low);
 }
 dialog[open] {
-  animation: rise var(--md-sys-motion-enter);
+  animation: rise var(--md-sys-motion-default-spatial);
 }
 dialog::backdrop {
   background: color-mix(in srgb, var(--md-sys-color-scrim) 32%, transparent);
@@ -843,7 +879,7 @@ dialog::backdrop {
   font: var(--md-sys-typescale-headline-small);
 }
 .sheet-dlg .dlg-h {
-  font: var(--md-sys-typescale-title-large);
+  font: var(--md-sys-typescale-title-large-emphasized);
 }
 .dlg-h .icon-btn {
   margin: -8px -8px -8px 0;
@@ -938,8 +974,8 @@ form.inline .tf {
   visibility: hidden;
   pointer-events: none;
   transition:
-    opacity var(--md-sys-motion-standard),
-    transform var(--md-sys-motion-standard),
+    opacity var(--md-sys-motion-default-effects),
+    transform var(--md-sys-motion-fast-spatial),
     visibility 200ms;
 }
 .toast.show {
@@ -1007,6 +1043,48 @@ form.inline .tf {
   .tabs button[data-tab='tree'] {
     display: none;
   } /* always visible as a side pane */
+}
+/* ---------- the moments of the game (motion.js adds these classes once; a redraw drops them) ---------- */
+.locked {
+  animation: lock var(--md-sys-motion-slow-spatial);
+}
+.locked .p-badge {
+  animation: stamp var(--md-sys-motion-fast-spatial) 200ms backwards;
+}
+@keyframes lock {
+  from {
+    transform: translateY(32px) scale(0.92);
+  }
+}
+@keyframes stamp {
+  from {
+    transform: scale(1.8) rotate(-8deg);
+  }
+}
+.elo b.up {
+  background: var(--dy-color-odds-for);
+  color: var(--dy-color-on-odds-for);
+  animation: pop var(--md-sys-motion-slow-spatial);
+}
+.elo b.down {
+  background: var(--dy-color-odds-against);
+  color: var(--dy-color-on-odds-against);
+  animation: shake 400ms linear;
+}
+@keyframes pop {
+  from {
+    transform: scale(1.35);
+  }
+}
+@keyframes shake {
+  20%,
+  60% {
+    transform: translateX(-5px);
+  }
+  40%,
+  80% {
+    transform: translateX(5px);
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   *,
@@ -1077,7 +1155,7 @@ form.stack {
   color: inherit;
 }
 .due-h {
-  font: var(--md-sys-typescale-title-medium);
+  font: var(--md-sys-typescale-title-medium-emphasized);
   margin-top: 16px;
 }
 .more {
@@ -1099,7 +1177,7 @@ form.stack {
   padding: 4px 0;
   background: var(--md-sys-color-surface);
   color: var(--md-sys-color-on-surface);
-  border-radius: var(--md-sys-shape-small);
+  border-radius: var(--md-sys-shape-medium);
 }
 .step > .steps {
   padding-left: 16px;
@@ -1188,7 +1266,7 @@ form.stack {
 .steps summary .icon {
   width: 20px;
   height: 20px;
-  transition: transform var(--md-sys-motion-standard);
+  transition: transform var(--md-sys-motion-fast-spatial);
 }
 .steps details[open] > summary .icon {
   transform: rotate(90deg);
