@@ -2,8 +2,10 @@
 import * as Dates from '../logic/dates.js';
 import * as Elo from '../logic/elo.js';
 import * as Session from '../logic/session.js';
+import * as Sparks from '../logic/sparks.js';
 import * as Tasks from '../logic/tasks.js';
 import * as Tree from '../logic/tree.js';
+import { abstainCards } from './view-abstains.js';
 import { spot } from './graphics.js';
 import { button, dots, esc, pct, short, side, signed, stakes, taskButton } from './html.js';
 import { icon } from './icons.js';
@@ -13,6 +15,7 @@ const DAY = 24 * 3600000;
 const EXAMPLES = [
   'Finish one thing today and start another in 25 minutes',
   'Finish a task by Friday',
+  "I won't eat sweets until 9pm",
   'Do something tomorrow 5pm ~2h #work',
 ];
 
@@ -58,7 +61,8 @@ function progressBar(t, now, end, steps) {
 function openCard(state, t, now, stepsHTML) {
   const end = Session.taskEnd(state, t),
     due = end <= now;
-  const attempts = Tasks.attempts(state, t).length;
+  const attempts = Tasks.attempts(state, t).length,
+    sparks = Sparks.doneFor(state, t.id);
   const urgent = end - now < (end - t.createdAt) * 0.1;
   const when = esc(fmtWhen(end, now));
   const facts = dots([
@@ -67,6 +71,7 @@ function openCard(state, t, now, stepsHTML) {
     due ? 'was due ' + when : t.deadline ? 'due ' + when : 'this session',
     !due && leftSpan(end, now),
     attempts > 1 && `attempt ${attempts}`,
+    sparks > 0 && `${sparks} spark${sparks > 1 ? 's' : ''}`,
   ]);
   const status = due
     ? '<div class="due-h">Time\'s up. Did you make it?</div>' +
@@ -178,7 +183,8 @@ function rootsOf(state, open) {
 export function betsView(state, now, view) {
   view = view || { openDone: new Set() };
   const open = state.tasks.filter(isOpen);
-  if (!open.length) return emptyView(state);
+  const abstains = abstainCards(state, now);
+  if (!open.length) return abstains || emptyView(state);
 
   const live = (t) => isOpen(t) || Tasks.steps(state, t.id).some(live);
   const soonest = (t) =>
@@ -206,6 +212,8 @@ export function betsView(state, now, view) {
   };
   const card = (t) => (isOpen(t) ? openCard(state, t, now, stepsOf(t)) : settledCard(state, t, stepsOf(t)));
   return (
-    `<h2>Open bets <span class="count">${open.length}</span></h2>` + order(rootsOf(state, open)).map(card).join('')
+    `<h2>Open bets <span class="count">${open.length}</span></h2>` +
+    order(rootsOf(state, open)).map(card).join('') +
+    abstains
   );
 }

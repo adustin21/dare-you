@@ -1,7 +1,9 @@
 /* The session button, and everything that happens because time passes. */
 import { MIN, clock, fmtDur, fmtLeft } from '../logic/dates.js';
+import * as Abstain from '../logic/abstain.js';
 import * as Elo from '../logic/elo.js';
 import * as Session from '../logic/session.js';
+import * as Sparks from '../logic/sparks.js';
 import * as Tasks from '../logic/tasks.js';
 import { reanalyze, refreshCards } from './composer.js';
 import { askDuration } from './deadline-picker.js';
@@ -10,6 +12,7 @@ import { $$, toast } from './dom.js';
 import { resultOpen } from './motion.js';
 import { commit, setTab } from './render.js';
 import { canSettleUp, settleUp } from './settle-up.js';
+import { showSpark } from './spark-actions.js';
 import { state, ui } from './state.js';
 
 // ---------- the button ----------
@@ -51,7 +54,10 @@ let missed = []; // ran out while a result was open: the sheet asks at the next 
 
 /** Settle what ran out. Runs every 15 seconds, and at once when a countdown reaches zero. */
 export function checkDeadlines() {
-  const { due, lost, changed } = Session.tick(state, Date.now());
+  const now = Date.now(),
+    { due, lost, changed } = Session.tick(state, now),
+    sparks = Sparks.tick(state, now),
+    abstains = Abstain.tick(state, now);
   if (due.length) {
     toast(
       due.length === 1
@@ -67,7 +73,13 @@ export function checkDeadlines() {
       4000,
     );
   }
-  if (changed) commit();
+  if (abstains.due.length && !due.length) toast(`“${abstains.due[0].title}”: still clean?`, 4000);
+  if (abstains.ended.length) toast(`No answer on “${abstains.ended[0].title}”, so I win that one.`, 4000);
+  for (const x of sparks.settled) {
+    if (canSettleUp()) showSpark(x);
+    else toast(x.status === 'won' ? `Spark won: “${x.title}”.` : `Spark lost: you didn't start “${x.title}”.`, 4000);
+  }
+  if (changed || sparks.changed || abstains.changed) commit();
   const ask = [...missed.filter((t) => t.status === 'open'), ...due, ...lost];
   missed = resultOpen() ? ask : [];
   if (ask.length && canSettleUp()) settleUp(ask);
@@ -77,10 +89,11 @@ export function checkDeadlines() {
 /** Every second: countdowns, progress bars and timers, without drawing the views again. */
 export function updateClocks() {
   const now = Date.now();
-  if ($$('[data-left]').some((n) => +n.dataset.end <= now)) checkDeadlines();
+  if ($$('[data-left], [data-down]').some((n) => +n.dataset.end <= now)) checkDeadlines();
   for (const n of $$('[data-left]')) {
     n.textContent = fmtLeft(+n.dataset.end - now) + (n.closest('#session-pill') ? '' : ' left');
   }
+  for (const n of $$('[data-down]')) n.textContent = clock(Math.max(0, +n.dataset.end - now));
   for (const n of $$('[data-bar]')) {
     const start = +n.dataset.start,
       end = +n.dataset.end;

@@ -2,11 +2,19 @@
 import * as Dates from '../logic/dates.js';
 import * as Session from '../logic/session.js';
 import * as Tree from '../logic/tree.js';
-import { button, choiceBar, dots, esc, odds, pathAttr, pathHTML, pct, short, signed } from './html.js';
+import { button, chance, choiceBar, dots, esc, odds, pathAttr, pathHTML, pct, short, signed } from './html.js';
+import { abstainStakes } from './view-abstains.js';
 import { icon } from './icons.js';
 
 const { fmtDur, fmtLeft, fmtWhen } = Dates;
-const TOKEN_ICON = { category: 'sell', estimate: 'timer', deadline: 'event', date: 'event', time: 'schedule' };
+const TOKEN_ICON = {
+  abstain: 'block',
+  category: 'sell',
+  estimate: 'timer',
+  deadline: 'event',
+  date: 'event',
+  time: 'schedule',
+};
 
 // ---------- input highlighting ----------
 export function backdrop(text, analysis) {
@@ -207,6 +215,7 @@ function whyText(b, estimateMin) {
 const NEEDS = {
   category: 'a category',
   deadline: 'a deadline or session',
+  period: 'a time to hold out',
   future: 'a deadline in the future',
   steps: "steps that fit into the task's time",
 };
@@ -231,6 +240,50 @@ function stepList(steps) {
   const row = (s) => `<li><span class="nm">${esc(s.title)}</span>
       <span class="sub">${dots([s.estimateMin && fmtDur(s.estimateMin), s.bet ? short(s.bet) : 'needs a deadline'])}</span></li>`;
   return `<div class="ask"><div class="ask-h">Steps</div><ul class="steplist">${steps.map(row).join('')}</ul></div>`;
+}
+
+// ---------- a draft of an abstain bet ----------
+function abstainCard(e, i, ui, now) {
+  const option = (label, attrs) => ({ label, attrs: `data-act="set-dl" data-i="${i}" ${attrs}` });
+  const options =
+    choiceBar('For some hours', [
+      option('1h', 'data-in="60"'),
+      option('3h', 'data-in="180"'),
+      option('6h', 'data-in="360"'),
+    ]) +
+    choiceBar('For some days', [
+      option('today', 'data-eod="0"'),
+      option('3 days', 'data-in="4320"'),
+      option('a week', 'data-in="10080"'),
+    ]);
+  const later = e.end && e.start > now.getTime();
+  const chip = e.end
+    ? draftChip(
+        `chip dl ${e.ready ? '' : 'warn'}`,
+        'toggle-dl',
+        i,
+        `${icon('event')}${later ? `${esc(fmtWhen(e.start, now))} to ${esc(fmtWhen(e.end, now))}` : `until ${esc(fmtWhen(e.end, now))}`}`,
+      )
+    : '';
+  const b = e.bet;
+  const parts =
+    b && b.n > 1 ? `I'll check in ${b.n} times, about every ${fmtDur((e.end - e.start) / 60000 / b.n)}. ` : '';
+  const box = b
+    ? odds(
+        b,
+        '',
+        `<div class="whytext">${parts}${b.n > 1 ? 'A slip costs one part, and the bet goes on.' : ''}</div>`,
+        abstainStakes(b),
+      )
+    : betBox(e, i);
+  return `<article class="draft ${e.ready ? '' : 'needs'}">
+        <div class="row"><span class="title">${esc(e.title)}</span>
+          <button type="button" class="icon-btn" data-act="dismiss" data-i="${i}" aria-label="Remove">${icon('close')}</button></div>
+        <div class="chips">${chip}</div>
+        ${!e.ready || ui.dlOpen[i] ? askPanel('For how long?', options) : ''}
+        ${box}
+        <div class="actions">${button('filled big', `data-act="place" data-i="${i}" ${off(!e.ready)}`, 'Take the bet')}</div>
+      </article>`;
 }
 
 // ---------- the sheet ----------
@@ -258,9 +311,9 @@ function takeAll(drafts) {
   const label = !n
     ? 'Answer the questions above'
     : `Take ${n === drafts.length ? 'all ' : ''}${n} bet${n === 1 ? '' : 's'}`;
-  const chance = ready.reduce((p, e) => p * e.bet.p, 1);
+  const all = ready.reduce((p, e) => p * chance(e.bet), 1);
   return `<div class="multi"><m3e-button class="btn filled big" variant="filled" size="medium" data-act="place-all" ${n ? '' : 'disabled'}>${label}</m3e-button>
-        ${n > 1 ? `<small>All ${n} done: ${pct(chance)}</small>` : ''}</div>`;
+        ${n > 1 ? `<small>All ${n} done: ${pct(all)}</small>` : ''}</div>`;
 }
 
 export function sheet(state, ui, now) {
@@ -268,6 +321,6 @@ export function sheet(state, ui, now) {
   const cards = ui.eff
     .map((e, i) => ({ e, i }))
     .sort((x, y) => x.e.ready - y.e.ready || x.i - y.i) // open questions first
-    .map(({ e, i }) => draftCard(e, i, state, ui, now));
+    .map(({ e, i }) => (e.abstain ? abstainCard(e, i, ui, now) : draftCard(e, i, state, ui, now)));
   return recognized(ui.text, ui.analysis) + cards.join('') + takeAll(ui.eff);
 }

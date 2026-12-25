@@ -7,6 +7,7 @@ import { icon } from './icons.js';
 import { afterResult, showElo } from './motion.js';
 import { save, state, ui } from './state.js';
 import { betsView } from './view-bets.js';
+import { sparksView } from './view-sparks.js';
 import { historyView } from './view-history.js';
 import { treeView } from './view-tree.js';
 
@@ -29,6 +30,7 @@ export function renderAll() {
   afterResult(() => {
     renderHeader(Date.now()); // the rating counts when you can see it
     el.views.bets.innerHTML = betsView(state, Date.now(), ui);
+    el.views.sparks.innerHTML = sparksView(state, Date.now());
   });
   el.views.history.innerHTML = historyView(state, new Date(now));
   const tree = treeView(state, ui.closed);

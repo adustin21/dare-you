@@ -14,7 +14,7 @@ Node 22.13 or newer (`.nvmrc`); run `npm ci` once.
 - `npm run build`, then `npm run preview`: the built app, with the service worker. Check offline use and updates here.
 - `npm run format`: Prettier. If `npm run format:check` still complains, run it again.
 
-- `tests/logic.test.js` covers the logic; `tests/hierarchy.test.js` is the sentence-to-category corpus. When a suggestion is wrong, add the sentence there first.
+- `tests/logic.test.js` covers the logic, with `sparks`, `abstain` and `store` in their own files; `tests/hierarchy.test.js` is the sentence-to-category corpus. When a suggestion is wrong, add the sentence there first.
 - UI changes: also check in a browser at 360px wide, in light and dark.
 
 ## Structure
@@ -23,12 +23,13 @@ Native ES modules, named exports only. `src/main.js` is the page's only entry po
 **`src/logic/`** never touches the page and never imports from `src/ui/` (ESLint checks both). Import these as namespaces (`import * as Tree from '../logic/tree.js'`); a few helpers, such as `fmtDur` or `splitPath`, may be imported by name.
 - `analyze.js` is where an LLM will plug in later: the UI only uses `analyze` / `finalize` and the draft shape.
 - `parser.js` finds dates and estimates, `phrase.js` reads the sentence, `categorizer.js` ranks categories, `vocab.js` holds the verbs they share.
-- `tree.js`: categories. `tasks.js`: steps, attempts, extending, splitting. `elo.js`: odds and stakes. `session.js`: sessions and expiry.
+- `tree.js`: categories. `tasks.js`: steps, attempts, extending, splitting. `elo.js`: odds. `stakes.js`: what a bet pays, the only place that changes the visible score. `session.js`: sessions and expiry.
+- `sparks.js`: short bets on starting. `abstain.js`: "I won't do X until...", cut into segments that are settled one by one. Both have their own lists in the state, not `state.tasks`.
 - `model.js`: the shape of new data. `store.js`: saving, migrations, export and import.
 
 **`src/ui/`**
 - `view-*.js` turn state into HTML strings, `html.js` has the shared pieces. Escape user text with `esc`.
-- `composer.js`: typing, draft cards, placing bets. `*-actions.js`: what the buttons do. A button's `data-act` is the key in an action table. `main.js` handles clicks in the views, `watchComposer` those on draft cards, and each dialog its own.
+- `composer.js`: typing, draft cards, placing bets. `*-actions.js`: what the buttons do. A button's `data-act` is the key in an action table; `data-id` is a bet in `state.tasks`, `data-ref` anything else. `main.js` handles clicks in the views, `watchComposer` those on draft cards, and each dialog its own.
 - `state.js` holds the only copy of the state. Replace it with `setState`; after changing it, call `commit()` from `render.js`.
 - `motion.js`: a bet locking in, the full-screen result when one is settled (`showOutcome`; it closes on a timer, and `afterResult` holds redraws until then), and the rating counting up or down.
 - `graphics.js`: the badges and the pictures on empty screens, as inline SVG coloured by CSS. `settle-up.js`: the sheet when time is up.
@@ -39,7 +40,7 @@ Native ES modules, named exports only. `src/main.js` is the page's only entry po
 `__VERSION__` (from `package.json`) and `__SHELL__` (the built files, only in `sw.js`) are filled in by `vite.config.js`.
 
 ## Rules that are easy to break
-- **User data** is in localStorage under `dareyou.v1`. When its shape changes, raise `version` in `store.js`, add a migration and a test. Never drop old data.
+- **User data** is in localStorage under `dareyou.v4`. The older `dareyou.v1` is only read, never written: a tab still running an old version would overwrite newer data. For the same reason, a new data version needs a new key. When its shape changes, raise `version` in `store.js`, add a migration and a test. Never drop old data.
 - **Two ratings:** `user.elo` is the visible score with penalties; `user.skill` is hidden, plain Elo, and the only one that sets the odds. Using one for both makes the odds spiral down.
 - **Losing costs `k * max(p, 1 - p)`** on purpose: ignoring a warning must hurt. Bets store the stakes the user was shown.
 - **Steps share a fixed pool** of the parent's stake, so splitting can't farm points. Change steps through `Tasks.editSteps`.

@@ -1400,6 +1400,58 @@ form.stack {
   margin: 4px 0 0 -12px;
 }
 
+.tk-abstain {
+  background: var(--md-sys-color-tertiary-container);
+  color: var(--md-sys-color-on-tertiary-container);
+}
+
+/* ---------- sparks ---------- */
+.spark {
+  text-align: center;
+}
+.spark .title {
+  display: block;
+}
+.spark .stake {
+  justify-content: center;
+}
+.spark .actions {
+  justify-content: center;
+}
+.spark-clock {
+  font: var(--md-sys-typescale-display-small-emphasized);
+  font-size: 57px;
+  line-height: 64px;
+  font-variant-numeric: tabular-nums;
+  margin: 12px 0;
+}
+.spark.waiting .spark-clock {
+  color: var(--md-sys-color-primary);
+}
+.sparklist {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.sparklist li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+}
+.sparklist li > span:first-child {
+  overflow-wrap: anywhere;
+}
+.sparklist small {
+  color: var(--md-sys-color-on-surface-variant);
+}
+.sparklist .icon {
+  display: inline-block;
+  margin-right: 8px;
+  vertical-align: middle;
+}
+
 /* ---------- steps: list rows inside the card ---------- */
 .steps,
 .steps ul {

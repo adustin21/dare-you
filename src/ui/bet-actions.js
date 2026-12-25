@@ -13,6 +13,7 @@ import { choiceBar, esc, odds, pct } from './html.js';
 import { showOutcome } from './motion.js';
 import { commit, renderAll, setTab } from './render.js';
 import { save, state, ui } from './state.js';
+import { sparkTask } from './spark-actions.js';
 import { stepEditor } from './step-editor.js';
 
 const lossText = (t) => Math.round(Elo.lossOf(t.bet));
@@ -326,6 +327,7 @@ async function menu(t) {
   const act = await askMenu(
     t.title,
     [
+      !due && ['spark', 'Spark this', 'bet on starting it now'],
       !due && ['extend', 'Extend deadline', `costs ${Math.round(Tasks.extendCost(t))} Elo`],
       due && ['split', 'Split', 'try again in steps'],
       ['recat', 'Change category', Tree.label(t.path)],
@@ -349,6 +351,7 @@ const betActions = {
   extend: (t) => replan(t, 'extend'),
   continue: (t) => replan(t, 'continue'),
   repeat: (t) => replan(t, 'repeat'),
+  spark: sparkTask,
   split: editSteps,
   'open-step': toggleStep,
   menu,

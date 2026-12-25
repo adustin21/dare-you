@@ -3,6 +3,10 @@ import '@m3e/web/button';
 import '@m3e/web/button-group';
 import '@m3e/web/progress-indicator';
 import * as Session from './logic/session.js';
+import * as Abstain from './logic/abstain.js';
+import * as Sparks from './logic/sparks.js';
+import { abstainActions } from './ui/abstain-actions.js';
+import { sparkActions } from './ui/spark-actions.js';
 import { onBetAction } from './ui/bet-actions.js';
 import { addRootCategory, openCategory } from './ui/category-actions.js';
 import { renderComposer, setText, watchComposer } from './ui/composer.js';
@@ -29,6 +33,8 @@ const pageActions = {
   export: exportData,
   import: chooseImport,
   reset: resetData,
+  ...sparkActions,
+  ...abstainActions,
 };
 
 function onMainClick(ev) {
@@ -71,7 +77,7 @@ watchData();
 watchLayout();
 drawIcons();
 
-Session.tick(state, Date.now());
+for (const { tick } of [Session, Sparks, Abstain]) tick(state, Date.now());
 save();
 setTab('bets');
 renderAll();

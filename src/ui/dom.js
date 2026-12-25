@@ -8,7 +8,7 @@ export const el = {
   pill: $('#session-pill'),
   main: $('#main'),
   side: $('#side-tree'),
-  views: { bets: $('#view-bets'), history: $('#view-history'), tree: $('#view-tree') },
+  views: { bets: $('#view-bets'), sparks: $('#view-sparks'), history: $('#view-history'), tree: $('#view-tree') },
   dock: $('#dock'),
   sheet: $('#sheet'),
   input: $('#input'),

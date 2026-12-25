@@ -10,6 +10,8 @@ export const pathAttr = (p) => esc(encodeURIComponent(JSON.stringify(p)));
 export const readPath = (s) => JSON.parse(decodeURIComponent(s));
 
 export const pct = (p) => Math.round(p * 100) + '%';
+/** Odds of the whole bet: an abstain bet has odds per part too. */
+export const chance = (b) => (b.pAll == null ? b.p : b.pAll);
 export const signed = (x) => (x >= 0 ? '+' : '−') + Math.abs(Math.round(x));
 
 /** Join the parts that aren't empty. */
@@ -32,13 +34,14 @@ export const short = (b) => `${pct(b.p)} · <b class="win">${signed(b.win)}</b>/
 /** Class for odds above or below even. */
 export const side = (p) => (p < 0.5 ? 'against' : 'for');
 
-/** Odds + stakes. tail: extra HTML after the stakes. below: extra HTML under them. */
-export function odds(b, tail, below) {
-  const verdict = Elo.verdict(b.p).replace(/^\d+%\.\s*/, '');
-  return `<div class="betbox ${side(b.p)}">
-      <div class="pct">${pct(b.p)}</div>
+/** Odds + stakes. line: other words for the stakes. tail: extra HTML after the stakes. below: extra HTML under them. */
+export function odds(b, tail, below, line) {
+  const p = chance(b);
+  const verdict = Elo.verdict(p).replace(/^\d+%\.\s*/, '');
+  return `<div class="betbox ${side(p)}">
+      <div class="pct">${pct(p)}</div>
       <div class="verdict">${esc(verdict)}</div>
-      <div class="stakes">${stakes(b)}${tail || ''}</div>${below || ''}</div>`;
+      <div class="stakes">${line || stakes(b)}${tail || ''}</div>${below || ''}</div>`;
 }
 
 // ---------- buttons (M3E components, registered in main.js) ----------

@@ -2,6 +2,7 @@
 import * as Dates from '../logic/dates.js';
 import * as Tasks from '../logic/tasks.js';
 import * as Tree from '../logic/tree.js';
+import { settledAbstains } from './view-abstains.js';
 import { spot } from './graphics.js';
 import { esc, pct, signed, taskButton } from './html.js';
 
@@ -63,12 +64,17 @@ function historyCard(state, t, now) {
 /** One card per task: its latest settled attempt, with the earlier ones underneath. */
 export function historyView(state, now) {
   const done = state.tasks.filter(settled);
-  if (!done.length)
+  const abstains = settledAbstains(state, now);
+  if (!done.length && !abstains.length)
     return stats(state, done) + `<div class="empty">${spot('history')}Resolved bets show up here.</div>`;
   const isLatest = (t) => {
     const n = Tasks.next(state, t);
     return !n || !settled(n);
   };
-  const latest = done.filter(isLatest).sort((a, b) => b.resolvedAt - a.resolvedAt);
-  return stats(state, done) + '<h2>History</h2>' + latest.map((t) => historyCard(state, t, now)).join('');
+  const cards = done
+    .filter(isLatest)
+    .map((t) => ({ at: t.resolvedAt, html: historyCard(state, t, now) }))
+    .concat(abstains)
+    .sort((a, b) => b.at - a.at);
+  return stats(state, done) + '<h2>History</h2>' + cards.map((c) => c.html).join('');
 }

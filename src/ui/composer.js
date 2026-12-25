@@ -1,4 +1,5 @@
 /* The composer: what you type, the cards made from it, and placing them as bets. */
+import * as Abstain from '../logic/abstain.js';
 import * as Analyze from '../logic/analyze.js';
 import * as Cat from '../logic/categorizer.js';
 import { MIN } from '../logic/dates.js';
@@ -9,7 +10,7 @@ import * as Tree from '../logic/tree.js';
 import { pickCategory } from './category-picker.js';
 import { askDuration, endOfDay } from './deadline-picker.js';
 import { el, isTouch, toast } from './dom.js';
-import { pct, readPath } from './html.js';
+import { chance, pct, readPath } from './html.js';
 import { autogrow, fitDock } from './layout.js';
 import { lockIn } from './motion.js';
 import { renderAll, setTab } from './render.js';
@@ -61,8 +62,12 @@ function computeCards() {
   ui.eff.forEach((e, i) => {
     e.bet = null;
     if (!e.ready) return;
+    if (e.abstain) {
+      e.bet = Abstain.offer(state, { habit: e.abstain.habit, start: e.start, end: e.end });
+      return;
+    }
     // parallel: the other ready drafts in this batch compete for the same time
-    const batch = ui.eff.filter((x, j) => j !== i && x.ready).map(asLoad);
+    const batch = ui.eff.filter((x, j) => j !== i && x.ready && !x.abstain).map(asLoad);
     e.bet = Elo.computeBet(state, asLoad(e), now, open.concat(batch));
     const rows = (ui.ov[i] || {}).steps || [],
       parent = draftParent(e);
@@ -145,6 +150,10 @@ function removeDrafts(indices) {
 function placeOne(i, now) {
   const e = ui.eff[i];
   if (!e || !e.ready) return null;
+  if (e.abstain) {
+    const spec = { raw: e.raw.trim(), title: e.title, habit: e.abstain.habit, start: e.start, end: e.end };
+    return { e, learned: [], id: Abstain.create(state, spec, now).id };
+  }
   const path = Tree.canonical(state.tree, e.path);
   Tree.ensurePath(state.tree, path);
   const learned = Cat.learn(state, e.title, path);
@@ -170,7 +179,7 @@ function placeOne(i, now) {
 function placedMessage(placed) {
   const msg =
     placed.length === 1
-      ? `Bet placed: ${pct(placed[0].e.bet.p)} on "${placed[0].e.title}".`
+      ? `Bet placed: ${pct(chance(placed[0].e.bet))} on "${placed[0].e.title}".`
       : `${placed.length} bets placed.`;
   const learned = placed
     .flatMap((x) =>
@@ -266,7 +275,7 @@ const sheetActions = {
   'set-session'(_, b) {
     // one session for every card that has no deadline yet
     ui.eff.forEach((e, i) => {
-      if (e.deadline) return;
+      if (e.deadline || e.abstain) return;
       choices(i).sessionMin = +b.dataset.min;
       ui.dlOpen[i] = false;
     });

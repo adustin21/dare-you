@@ -15,7 +15,8 @@ const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** Call after drawing: the cards of these bets land. The next redraw drops the class, so it never plays twice. */
 export function lockIn(ids) {
-  for (const card of $$('#view-bets .card')) card.classList.toggle('locked', ids.includes(card.dataset.id));
+  for (const card of $$(':is(#view-bets, #view-sparks) .card'))
+    card.classList.toggle('locked', ids.includes(card.dataset.id));
 }
 
 let result = null; // the result screen that is open: { draw }
@@ -30,7 +31,7 @@ export function afterResult(draw) {
 
 const cards = () => $$('#view-bets .card[data-id]');
 const cardOf = (t) => {
-  const b = $$('#view-bets:not([hidden]) [data-act]').find((x) => x.dataset.id === t.id);
+  const b = $$('#view-bets:not([hidden]) [data-act]').find((x) => [x.dataset.id, x.dataset.ref].includes(t.id));
   return b ? b.closest('.card') : null;
 };
 
