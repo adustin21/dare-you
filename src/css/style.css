@@ -1103,88 +1103,141 @@ form.inline .tf {
     transform: translateX(5px);
   }
 }
-/* a bet is settled: the page blurs, the card stays in front with the badge on it, then it fades and the list closes up */
-.moment {
+/* a bet is settled: a full screen opens from the button you pressed, with its own background, and closes on a timer */
+dialog.result {
   position: fixed;
   inset: 0;
-  z-index: 15;
-}
-.moment > * {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  border-radius: 0;
+  background: var(--md-sys-color-tertiary-container);
+  color: var(--md-sys-color-on-tertiary-container);
+  text-align: center;
+  outline: none; /* it has the focus itself */
+  user-select: none;
+  touch-action: none;
   transition: opacity var(--md-sys-motion-default-effects);
+  animation: reveal var(--md-sys-motion-slow-spatial);
 }
-.moment.over {
-  pointer-events: none;
+dialog.result.lost {
+  background: var(--md-sys-color-error-container);
+  color: var(--md-sys-color-on-error-container);
 }
-.moment.over > * {
-  opacity: 0;
+dialog.result[open] {
+  display: grid;
+  grid-template-rows: 1fr auto;
 }
-.moment .scrim {
-  position: absolute;
-  inset: 0;
-  background: color-mix(in srgb, var(--md-sys-color-scrim) 32%, transparent);
-  backdrop-filter: blur(12px);
-  animation: appear var(--md-sys-motion-default-effects);
-}
-/* the rating counts in plain sight */
-body:has(> .moment) .top {
-  z-index: 16;
+dialog.result::backdrop {
   background: none;
+}
+dialog.result.over {
+  opacity: 0;
   pointer-events: none;
 }
-.top .btn.session {
-  transition: opacity var(--md-sys-motion-default-effects);
+.result-b {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 16px;
+  padding: 24px;
+  min-width: 0;
 }
-body:has(> .moment:not(.over)) .btn.session {
-  opacity: 0;
+.result-b h2 {
+  margin: 16px 0 0;
+  font: var(--md-sys-typescale-display-small-emphasized);
 }
-.moment .card {
-  position: absolute;
+.result-b p {
   margin: 0;
+  max-width: 100%;
+  font: var(--md-sys-typescale-body-large);
+  letter-spacing: var(--md-sys-typescale-body-large-tracking);
+  overflow-wrap: anywhere;
 }
-.moment .badge {
-  position: absolute;
-  left: calc(var(--x) - var(--size) / 2);
-  top: calc(var(--y) - var(--size) / 2);
+.result-f {
+  display: grid;
+  justify-items: center;
+  gap: 16px;
+  width: 100%;
+  max-width: 408px;
+  margin: 0 auto;
+  padding: 0 24px calc(24px + env(safe-area-inset-bottom));
+  --m3e-text-button-label-text-color: currentColor;
+  --m3e-progress-indicator-color: currentColor;
+  --m3e-progress-indicator-track-color: color-mix(in srgb, currentColor 24%, transparent);
+  --m3e-linear-progress-indicator-thickness: 8px;
+}
+.result-f m3e-linear-progress-indicator {
+  width: 100%;
+}
+.result .badge {
+  --size: min(64vw, 36vh, 280px);
   width: var(--size);
   height: var(--size);
   font: var(--dy-type-odds);
   font-size: calc(var(--size) * 0.28);
   line-height: 1.1;
-  animation:
-    burst var(--md-sys-motion-slow-spatial) backwards,
-    appear var(--md-sys-motion-default-effects);
+  animation: burst var(--md-sys-motion-slow-spatial) backwards;
 }
-.moment .badge .icon {
+.result .badge .icon {
   width: calc(var(--size) * 0.2);
   height: calc(var(--size) * 0.2);
 }
-.moment.won .badge .shape {
-  animation: turn 1900ms linear;
+.result.won .shape {
+  animation: turn 4000ms linear;
 }
-.moment.lost .card {
-  animation: shake 400ms linear 200ms;
+.result.lost .result-b {
+  animation: shake 400ms linear 300ms;
 }
-.moment.lost .card::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background: var(--dy-color-odds-against);
-  opacity: 0.35;
-  animation: appear var(--md-sys-motion-default-effects) 200ms backwards;
+/* a phone on its side */
+@media (max-height: 480px) {
+  .result-b {
+    gap: 4px;
+    padding: 12px 24px;
+  }
+  .result-b h2 {
+    margin-top: 4px;
+    font: var(--md-sys-typescale-headline-small-emphasized);
+  }
+  .result-f {
+    gap: 4px;
+    padding-bottom: 8px;
+  }
+}
+/* the settled card, fading where it was once the result has closed */
+.card.ghost {
+  position: fixed;
+  z-index: 4;
+  margin: 0;
+  pointer-events: none;
+  animation: leave var(--md-sys-motion-default-effects) 200ms both;
 }
 /* waits for the settled card to fade */
 .slid {
-  animation: slide var(--md-sys-motion-default-spatial) 150ms backwards;
+  animation: slide var(--md-sys-motion-default-spatial) 350ms backwards;
 }
 .arrives {
   animation:
-    rise var(--md-sys-motion-default-spatial) 150ms backwards,
-    appear var(--md-sys-motion-default-effects) 150ms backwards;
+    rise var(--md-sys-motion-default-spatial) 350ms backwards,
+    appear var(--md-sys-motion-default-effects) 350ms backwards;
 }
 @keyframes appear {
   from {
     opacity: 0;
+  }
+}
+@keyframes leave {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes reveal {
+  from {
+    clip-path: circle(0 at var(--x) var(--y));
+  }
+  to {
+    clip-path: circle(150vmax at var(--x) var(--y));
   }
 }
 @keyframes burst {

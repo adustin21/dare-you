@@ -9,7 +9,7 @@ import { pickCategory } from './category-picker.js';
 import { askDuration, whenChips, whenEnd, whenField } from './deadline-picker.js';
 import { askChoice, askConfirm, askMenu, closeDialog, dialog, head } from './dialogs.js';
 import { el, toast } from './dom.js';
-import { choiceBar, esc, odds, pct, signed } from './html.js';
+import { choiceBar, esc, odds, pct } from './html.js';
 import { showOutcome } from './motion.js';
 import { commit, renderAll, setTab } from './render.js';
 import { state, ui } from './state.js';
@@ -17,11 +17,11 @@ import { stepEditor } from './step-editor.js';
 
 const lossText = (t) => Math.round(Elo.lossOf(t.bet));
 
-/** Returns the change in Elo, and the moment on screen as a promise. */
-function lose(t, reason) {
+/** Shows the result; the promise resolves when that screen has closed. */
+function lose(t, reason, note) {
   const now = Date.now();
   const delta = Elo.resolve(state, t, 0, Elo.total(t, now) || null, now, reason);
-  return { delta, shown: showOutcome(t, delta) };
+  return showOutcome(t, delta, { head: 'I called it.', note });
 }
 
 // ---------- finish ----------
@@ -78,8 +78,7 @@ async function finish(t) {
     : t.bet.p < 0.5
       ? `You beat my ${pct(t.bet.p)} bet.`
       : 'As I expected.';
-  toast(`${praise} ${signed(delta)} Elo.`);
-  const shown = showOutcome(t, delta);
+  const shown = showOutcome(t, delta, { head: praise });
   commit();
   await shown;
   const parent = Tasks.byId(state, t.parentId);
@@ -158,22 +157,24 @@ function replan(t, mode) {
 
   const startAgain = (end, now) => {
     if (!end || end <= now) throw new Error('Pick a deadline in the future');
-    if (t.status === 'open') lose(t, 'continued');
+    const lost = t.status === 'open' ? lose(t, 'continued', 'Your new bet is on.') : null;
     const session = picked === 'session' && !typed ? Session.active(state, now) : null;
     Tasks.retry(state, t, prog, end, now, session ? session.id : null);
+    return lost;
   };
   const save = () => {
     const now = Date.now(),
       end = whenEnd(picked, typed, now);
+    let lost = null;
     try {
       if (extending) Tasks.extend(state, t, prog, end, now);
-      else startAgain(end, now);
+      else lost = startAgain(end, now);
     } catch (err) {
       toast(err.message);
       return draw();
     }
     closeDialog();
-    toast(extending ? `Extended. −${cost} Elo.` : `${costOf(t) ? `−${cost} Elo. ` : ''}New bet placed, go.`, 3500);
+    if (!lost) toast(extending ? `Extended. −${cost} Elo.` : 'New bet placed, go.', 3500);
     setTab('bets');
     commit();
   };
@@ -249,7 +250,7 @@ async function editSteps(t) {
     try {
       const end = live ? null : r.end();
       if (!live && r.rows.some((x) => !x.id) && !(end > now)) throw new Error('Pick a deadline in the future');
-      if (t.status === 'open' && !live) lose(t, 'continued');
+      if (t.status === 'open' && !live) lose(t, 'continued', 'The new bets are on.');
       Tasks.editSteps(state, t, r.rows, now, end);
       toast(cost ? `Steps saved. −${Math.round(cost)} Elo.` : 'Steps saved.');
     } catch (err) {
@@ -276,8 +277,7 @@ function toggleTimer(t) {
 async function giveUp(t) {
   if (!(await askConfirm('Give up this bet?', 'Give up', `“${t.title}” costs you ${lossText(t)} Elo.`))) return;
   if (t.status !== 'open') return;
-  const { delta, shown } = lose(t, 'gave up');
-  toast(`I called it. ${signed(delta)} Elo. You can repeat or split it from History.`, 4000);
+  const shown = lose(t, 'gave up', 'You can repeat or split it from History.');
   commit();
   await shown;
 }

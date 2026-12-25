@@ -56,6 +56,7 @@
   --dy-color-on-odds-for: #ffffff;
 
   --md-ref-typeface: Roboto, system-ui, -apple-system, 'Segoe UI', 'Noto Sans', sans-serif;
+  --md-sys-typescale-display-small-emphasized: 500 36px/44px var(--md-ref-typeface);
   --md-sys-typescale-headline-medium-emphasized: 500 28px/36px var(--md-ref-typeface);
   --dy-type-number: 800 32px/40px var(--md-ref-typeface);
   --dy-type-odds: 800 57px/64px var(--md-ref-typeface);

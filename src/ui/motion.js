@@ -1,14 +1,14 @@
 /* The moments of the game: a bet locks in, points are won or lost. */
 import { $, $$, el } from './dom.js';
 import { badge } from './graphics.js';
+import { button, esc } from './html.js';
 
 const ROLL_MS = 600; // the rating counts to its new value
-const HOLD_MS = 1600; // and stays coloured this long; badges stay as long
-const LEAVE_MS = 300; // then the card and the blur fade; --md-sys-motion-default-effects is shorter
-const BADGE = 200; // px, on a card with room for it
-const BADGE_MIN = 96;
-const HEADER = 72;
-const TOAST = 88; // the toast and its gap, above the dock
+const HOLD_MS = 1600; // and stays coloured this long
+const RESULT_MS = 3500; // the result screen closes by itself
+const TAP_MS = 300; // a longer press only pauses it
+const LEAVE_MS = 300;
+const GHOST_MS = 700; // the settled card is gone by then
 
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -17,90 +17,135 @@ export function lockIn(ids) {
   for (const card of $$('#view-bets .card')) card.classList.toggle('locked', ids.includes(card.dataset.id));
 }
 
-let moment = null; // the one on screen: { draw, leave }
+let result = null; // the result screen that is open: { draw }
 
-/** Draw the open bets now, or as soon as the moment on screen ends: until then its card keeps its place in the list. */
-export function drawBets(draw) {
-  if (moment) moment.draw = draw;
+export const resultOpen = () => !!result;
+
+/** Draw now, or as soon as the result screen closes: until then the settled card keeps its place behind it. */
+export function afterResult(draw) {
+  if (result) result.draw = draw;
   else draw();
 }
 
-/** Draw, then let the cards that moved slide from where they were. An empty screen rises in. */
-function slideInto(draw) {
-  const cards = () => $$('#view-bets .card[data-id]');
+const cards = () => $$('#view-bets .card[data-id]');
+const cardOf = (t) => {
+  const b = $$('#view-bets:not([hidden]) [data-act]').find((x) => x.dataset.id === t.id);
+  return b ? b.closest('.card') : null;
+};
+
+/** Draw, fade out the old card where it was, and let the cards that moved slide from where they were. */
+function settle(card, draw) {
+  if (card && card.isConnected) {
+    const box = card.getBoundingClientRect(),
+      ghost = card.cloneNode(true);
+    ghost.classList.remove('locked', 'slid');
+    ghost.classList.add('ghost');
+    ghost.inert = true;
+    ghost.setAttribute('aria-hidden', 'true');
+    for (const side of ['left', 'top', 'width']) ghost.style[side] = box[side] + 'px';
+    document.body.append(ghost);
+    setTimeout(() => ghost.remove(), GHOST_MS);
+  }
   const before = new Map(cards().map((c) => [c.dataset.id, c.getBoundingClientRect().top]));
   draw();
-  for (const card of cards()) {
-    const from = before.get(card.dataset.id) - card.getBoundingClientRect().top;
+  for (const next of cards()) {
+    const from = before.get(next.dataset.id) - next.getBoundingClientRect().top;
     if (!from) continue; // it stayed, or it is new (NaN)
-    card.style.setProperty('--from', `${from}px`);
-    card.classList.add('slid');
+    next.style.setProperty('--from', `${from}px`);
+    next.classList.add('slid');
   }
   const empty = $('#view-bets .empty');
   if (empty) empty.classList.add('arrives');
 }
 
-/** Where the badge goes: the middle of the part of the card you can see, no larger than fits inside it. */
-function badgeSpot(box, room) {
-  if (!box) return { x: innerWidth / 2, y: room / 2, size: BADGE };
-  const top = Math.max(box.top, HEADER);
-  let bottom = Math.min(box.bottom, room);
-  if (room - TOAST - top >= BADGE_MIN + 16) bottom = Math.min(bottom, room - TOAST); // clear of the toast
-  const size = Math.max(BADGE_MIN, Math.min(BADGE, bottom - top - 16, box.width - 16));
-  return { x: box.left + box.width / 2, y: (top + bottom) / 2, size };
+/** Counts down on the bar, but not while a finger is on the screen or the page is hidden. */
+function countdown(screen, bar, onEnd) {
+  let left = RESULT_MS,
+    last = performance.now(),
+    pressed = 0,
+    frame;
+  const tick = (now) => {
+    if (!pressed) left -= Math.min(100, Math.max(0, now - last)); // a hidden page draws no frames
+    last = now;
+    bar.value = Math.max(0, (left / RESULT_MS) * 100);
+    if (left <= 0) return onEnd();
+    frame = requestAnimationFrame(tick);
+  };
+  frame = requestAnimationFrame(tick);
+  let held = 0;
+  const release = () => {
+    if (pressed) held = performance.now() - pressed;
+    pressed = 0;
+  };
+  screen.addEventListener('pointerdown', () => {
+    pressed = performance.now();
+  });
+  screen.addEventListener('pointerup', release);
+  screen.addEventListener('pointercancel', release);
+  screen.addEventListener('contextmenu', (ev) => ev.preventDefault()); // a long press on Android
+  screen.addEventListener('click', (ev) => {
+    if (ev.detail && held > TAP_MS) return; // the end of a pause; a click from the keyboard has no detail
+    onEnd();
+  });
+  screen.addEventListener('keydown', (ev) => {
+    if (ev.repeat || (ev.key !== 'Enter' && ev.key !== ' ')) return; // repeat: still held from pressing Done
+    ev.preventDefault();
+    onEnd();
+  });
+  return () => cancelAnimationFrame(frame);
 }
 
 /**
- * The page blurs and the bet's card stays in front of it. A win springs out of the button you pressed, a loss grows on the
- * card and shakes it. Then the card fades and the list closes the gap. A tap skips it.
- * Call before drawing, while the card is still on the page. Resolves when it is over. The toast says the same in words.
+ * A full screen with how a bet ended. It opens from the button you pressed and closes by itself; a tap closes it sooner.
+ * Then the settled card fades and the list closes the gap. text: { head, note }.
+ * Call before drawing, while the card is still on the page. Resolves when the screen has closed.
  */
-export function showOutcome(t, delta) {
-  if (moment) moment.leave();
+export function showOutcome(t, delta, { head, note }) {
   const won = t.status === 'won',
-    room = innerHeight - el.dock.offsetHeight;
-  const buttons = $$('#view-bets:not([hidden]) [data-act]').filter((b) => b.dataset.id === t.id);
-  const card = buttons.length ? buttons[0].closest('.card') : null,
-    box = card && card.getBoundingClientRect();
-  const visible = box && box.bottom > HEADER && box.top < room;
-  const div = document.createElement('div');
-  div.className = `moment ${won ? 'won' : 'lost'}`;
-  div.setAttribute('aria-hidden', 'true');
-  div.innerHTML = '<div class="scrim"></div>' + badge(won, delta);
-  const { x, y, size } = badgeSpot(visible && box, room);
-  const vars = { '--x': `${x}px`, '--y': `${y}px`, '--size': `${size}px` };
-  const done = won && visible && buttons.find((b) => b.dataset.act === 'done');
-  if (done) {
-    const from = done.getBoundingClientRect();
-    vars['--from-x'] = `${from.left + from.width / 2 - x}px`;
-    vars['--from-y'] = `${from.top + from.height / 2 - y}px`;
-  }
-  for (const [name, value] of Object.entries(vars)) div.style.setProperty(name, value);
-  if (visible) {
-    const copy = card.cloneNode(true);
-    copy.classList.remove('locked', 'slid');
-    copy.inert = true;
-    for (const side of ['left', 'top', 'width']) copy.style[side] = box[side] + 'px';
-    div.firstChild.after(copy);
-    card.style.visibility = 'hidden'; // the copy is in its place
-  }
-  document.body.append(div);
+    card = cardOf(t);
+  const screen = document.createElement('dialog');
+  screen.className = `result ${won ? 'won' : 'lost'}`;
+  screen.setAttribute('aria-labelledby', 'result-h');
+  screen.innerHTML = `<div class="result-b">${badge(won, delta)}<h2 id="result-h">${esc(head)}</h2>
+      <p><b>${esc(t.title)}</b>${note ? `<br>${esc(note)}` : ''}</p></div>
+    <div class="result-f"><m3e-linear-progress-indicator variant="${won ? 'wavy' : 'flat'}" value="100" aria-hidden="true"></m3e-linear-progress-indicator>
+      ${button('text', '', 'Continue')}</div>`;
+  document.body.append(screen);
+  screen.showModal();
+
+  const from = card && ($$('[data-act=done]').find((b) => card.contains(b) && b.dataset.id === t.id) || card);
+  const box = from && from.getBoundingClientRect();
+  const x = box ? box.left + box.width / 2 : innerWidth / 2,
+    y = box ? Math.min(innerHeight, box.top + box.height / 2) : innerHeight / 2;
+  const mark = screen.querySelector('.badge'); // offsets, because its animation has already moved it
+  const vars = {
+    '--x': x,
+    '--y': y,
+    '--from-x': x - mark.offsetLeft - mark.offsetWidth / 2,
+    '--from-y': y - mark.offsetTop - mark.offsetHeight / 2,
+  };
+  for (const [name, value] of Object.entries(vars)) screen.style.setProperty(name, `${value}px`);
+
   return new Promise((resolve) => {
-    const leave = () => {
-      clearTimeout(timer);
-      const { draw } = moment;
-      moment = null;
-      if (draw) slideInto(draw);
-      else if (card) card.style.visibility = '';
-      div.classList.add('over');
+    const mine = { draw: null };
+    result = mine;
+    const close = () => {
+      if (result !== mine) return;
+      stop();
+      result = null;
+      if (mine.draw) settle(card, mine.draw);
+      screen.classList.add('over');
       setTimeout(() => {
-        div.remove();
+        screen.close();
+        screen.remove();
         resolve();
       }, LEAVE_MS);
     };
-    const timer = setTimeout(leave, HOLD_MS);
-    moment = { draw: null, leave };
-    div.addEventListener('click', () => moment && moment.leave === leave && leave());
+    const stop = countdown(screen, screen.querySelector('m3e-linear-progress-indicator'), close);
+    screen.addEventListener('cancel', (ev) => {
+      ev.preventDefault();
+      close();
+    });
   });
 }
 

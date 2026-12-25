@@ -4,7 +4,7 @@ import * as Session from '../logic/session.js';
 import { $$, el } from './dom.js';
 import { sparkline } from './html.js';
 import { icon } from './icons.js';
-import { drawBets, showElo } from './motion.js';
+import { afterResult, showElo } from './motion.js';
 import { save, state, ui } from './state.js';
 import { betsView } from './view-bets.js';
 import { historyView } from './view-history.js';
@@ -26,8 +26,8 @@ function renderHeader(now) {
 
 export function renderAll() {
   const now = Date.now();
-  renderHeader(now);
-  drawBets(() => {
+  afterResult(() => {
+    renderHeader(Date.now()); // the rating counts when you can see it
     el.views.bets.innerHTML = betsView(state, Date.now(), ui);
   });
   el.views.history.innerHTML = historyView(state, new Date(now));

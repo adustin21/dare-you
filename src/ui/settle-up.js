@@ -6,6 +6,7 @@ import { ask, dialog, head } from './dialogs.js';
 import { el } from './dom.js';
 import { badge } from './graphics.js';
 import { esc, pct, stakes, taskButton } from './html.js';
+import { resultOpen } from './motion.js';
 import { state, ui } from './state.js';
 
 const isOpen = (t) => t.status === 'open';
@@ -38,7 +39,7 @@ const askNext = (tasks) =>
   );
 
 /** Don't take the screen away from someone who is typing or answering something else. */
-export const canSettleUp = () => !el.dlg.open && !ui.text;
+export const canSettleUp = () => !el.dlg.open && !ui.text && !resultOpen();
 
 export async function settleUp(tasks) {
   const list = () => tasks.map((t) => Tasks.byId(state, t.id)).filter((t) => t && t.status !== 'cancelled');

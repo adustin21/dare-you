@@ -30,7 +30,7 @@ Native ES modules, named exports only. `src/main.js` is the page's only entry po
 - `view-*.js` turn state into HTML strings, `html.js` has the shared pieces. Escape user text with `esc`.
 - `composer.js`: typing, draft cards, placing bets. `*-actions.js`: what the buttons do. A button's `data-act` is the key in an action table. `main.js` handles clicks in the views, `watchComposer` those on draft cards, and each dialog its own.
 - `state.js` holds the only copy of the state. Replace it with `setState`; after changing it, call `commit()` from `render.js`.
-- `motion.js`: a bet locking in, the blurred moment when one is settled (`showOutcome`, a promise; the open bets are redrawn when it ends, through `drawBets`), and the rating counting up or down.
+- `motion.js`: a bet locking in, the full-screen result when one is settled (`showOutcome`; it closes on a timer, and `afterResult` holds redraws until then), and the rating counting up or down.
 - `graphics.js`: the badges and the pictures on empty screens, as inline SVG coloured by CSS. `settle-up.js`: the sheet when time is up.
 - `dialogs.js`: `dialog`, and `ask*` for questions that return a promise.
 
