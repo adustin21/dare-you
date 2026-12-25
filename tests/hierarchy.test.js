@@ -10,10 +10,11 @@
  *           offered : somewhere in the list
  * Paths are compared case- and punctuation-insensitively.
  */
-import * as Model from './js/logic/model.js';
-import * as Tree from './js/logic/tree.js';
-import * as Cat from './js/logic/categorizer.js';
-import * as Analyze from './js/logic/analyze.js';
+import { expect, test } from 'vitest';
+import * as Model from '../src/logic/model.js';
+import * as Tree from '../src/logic/tree.js';
+import * as Cat from '../src/logic/categorizer.js';
+import * as Analyze from '../src/logic/analyze.js';
 
 const STUDENT = {
   tree: ['Studies', 'Work', 'Home', 'Health'],
@@ -25,7 +26,7 @@ const LIVED_IN = {
   tags: { Studies: ['DC'], 'Work/Shop app': ['checkout'] },
 };
 
-export const dev = [
+const dev = [
   { name: 'empty tree: structure from the sentence alone', tree: [], cases: [
     ["I'll finish the paragraph of DF post for DC", 'DC/DF posts/Paragraph finish', 'ask'],
     ['fix bug in checkout page of shop app', 'Shop app/Checkout page/Bug fix', 'ask'],
@@ -108,7 +109,7 @@ export const dev = [
 ];
 
 // Written together with the dev set, only looked at after tuning finished.
-export const heldout = [
+const heldout = [
   { name: 'held-out: empty tree', tree: [], cases: [
     ['prepare slides for marketing meeting on monday', 'Marketing meeting/Slide prepare'],
     ['review pull request for API gateway', 'API gateway/Pull request review'],
@@ -150,23 +151,15 @@ function build(sc) {
   return s;
 }
 
-export function run(set) {
-  const out = [];
-  for (const sc of set) {
-    for (const [text, want, how] of sc.cases) {
-      const mode = how || 'first';
-      const s = build(sc);
-      let ok = false, got = '';
-      try {
-        const r = Analyze.analyzeLocal(text, s, { now: new Date(2026, 11, 22, 10, 0) });
-        const d = r.drafts[0] || { suggestions: [] };
-        const sugs = d.suggestions.map((x) => slug(x.path));
-        const hit = mode === 'offered' ? sugs.includes(slug(want)) : sugs[0] === slug(want);
-        ok = r.drafts.length === 1 && hit && (mode !== 'auto' || d.catMode === 'auto') && (mode !== 'ask' || d.catMode === 'ask');
-        got = `${d.catMode} [${d.suggestions.map((x) => x.path.join('/')).join(' | ')}]`;
-      } catch (e) { got = 'threw ' + e.stack; }
-      out.push({ name: `${sc.name}: "${text}" → ${want} (${mode})`, ok, msg: ok ? '' : 'got ' + got });
-    }
-  }
-  return out;
-}
+const cases = [...dev, ...heldout].flatMap((sc) =>
+  sc.cases.map(([text, want, mode = 'first']) => [`${sc.name}: "${text}" → ${want} (${mode})`, { sc, text, want, mode }]));
+
+test.each(cases)('%s', (_, { sc, text, want, mode }) => {
+  const r = Analyze.analyzeLocal(text, build(sc), { now: new Date(2026, 11, 22, 10, 0) });
+  const d = r.drafts[0] || { suggestions: [] };
+  const sugs = d.suggestions.map((x) => slug(x.path));
+  const hit = mode === 'offered' ? sugs.includes(slug(want)) : sugs[0] === slug(want);
+  const filed = (mode !== 'auto' && mode !== 'ask') || d.catMode === mode;
+  const got = `got ${d.catMode} [${d.suggestions.map((x) => x.path.join('/')).join(' | ')}]`;
+  expect(r.drafts.length === 1 && hit && filed, got).toBe(true);
+});
