@@ -8,6 +8,7 @@ import { askDuration } from './deadline-picker.js';
 import { askChoice, askConfirm } from './dialogs.js';
 import { $$, toast } from './dom.js';
 import { commit, setTab } from './render.js';
+import { canSettleUp, settleUp } from './settle-up.js';
 import { state, ui } from './state.js';
 
 // ---------- the button ----------
@@ -25,6 +26,7 @@ async function endSession(session) {
   if (due.length) setTab('bets');
   commit();
   refreshCards();
+  if (due.length && canSettleUp()) settleUp(due);
 }
 
 async function startSession() {
@@ -63,6 +65,7 @@ export function checkDeadlines() {
     );
   }
   if (changed) commit();
+  if ((due.length || lost.length) && canSettleUp()) settleUp([...due, ...lost]);
   if (ui.analysis) reanalyze(); // relative deadlines keep moving until you bet
 }
 

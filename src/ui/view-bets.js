@@ -4,6 +4,7 @@ import * as Elo from '../logic/elo.js';
 import * as Session from '../logic/session.js';
 import * as Tasks from '../logic/tasks.js';
 import * as Tree from '../logic/tree.js';
+import { spot } from './graphics.js';
 import { dots, esc, pct, short, side, signed, stakes, taskButton } from './html.js';
 import { icon } from './icons.js';
 
@@ -163,7 +164,7 @@ function settledSteps(parent, list, open) {
 function emptyView(state) {
   const setup = '<button type="button" class="btn" data-act="wizard">Set up categories</button>';
   const examples = EXAMPLES.map((x) => `<button type="button" class="example" data-act="example">${esc(x)}</button>`);
-  return `<div class="empty"><p><b>No open bets.</b><br>Type what you'll get done below and I'll bet on whether you actually will.</p>
+  return `<div class="empty">${spot('casino-fill')}<p><b>No open bets.</b><br>Type what you'll get done below and I'll bet on whether you actually will.</p>
         ${state.tree.children.length ? '' : setup}
         <div class="examples">${examples.join('')}</div></div>`;
 }

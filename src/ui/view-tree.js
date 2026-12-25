@@ -2,6 +2,7 @@
 import * as Cat from '../logic/categorizer.js';
 import * as Dates from '../logic/dates.js';
 import * as Tree from '../logic/tree.js';
+import { spot } from './graphics.js';
 import { dots, esc, pathAttr, pct } from './html.js';
 import { icon } from './icons.js';
 
@@ -51,8 +52,7 @@ function branch(state, closed, node, path) {
 const LEGEND =
   'bets · win % · difficulty R · overrun × · typical time. New categories borrow from their parent until they have history. ' +
   'Small words are the tags I recognize each one by; edit them in the ⋮ menu.';
-const NO_CATEGORIES =
-  '<div class="empty">No categories yet. Run the setup, or just type a task and I\'ll suggest some.</div>';
+const NO_CATEGORIES = `<div class="empty">${spot('account_tree-fill')}No categories yet. Run the setup, or just type a task and I'll suggest some.</div>`;
 
 /** closed: Set of ids of the categories that are folded. */
 export function treeView(state, closed) {

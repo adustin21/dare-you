@@ -2,6 +2,7 @@
 import * as Dates from '../logic/dates.js';
 import * as Tasks from '../logic/tasks.js';
 import * as Tree from '../logic/tree.js';
+import { spot } from './graphics.js';
 import { esc, pct, signed, taskButton } from './html.js';
 
 const { fmtDur, fmtWhen } = Dates;
@@ -62,7 +63,8 @@ function historyCard(state, t, now) {
 /** One card per task: its latest settled attempt, with the earlier ones underneath. */
 export function historyView(state, now) {
   const done = state.tasks.filter(settled);
-  if (!done.length) return stats(state, done) + '<div class="empty">Resolved bets show up here.</div>';
+  if (!done.length)
+    return stats(state, done) + `<div class="empty">${spot('history')}Resolved bets show up here.</div>`;
   const isLatest = (t) => {
     const n = Tasks.next(state, t);
     return !n || !settled(n);

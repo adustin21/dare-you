@@ -1,14 +1,32 @@
 /* The moments of the game: a bet locks in, points are won or lost. */
-import { $$, el } from './dom.js';
+import { $, $$, el } from './dom.js';
+import { badge } from './graphics.js';
 
 const ROLL_MS = 600; // the rating counts to its new value
-const HOLD_MS = 1600; // and stays coloured this long
+const HOLD_MS = 1600; // and stays coloured this long; badges stay as long
 
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** Call after drawing: the cards of these bets land. The next redraw drops the class, so it never plays twice. */
 export function lockIn(ids) {
   for (const card of $$('#view-bets .card')) card.classList.toggle('locked', ids.includes(card.dataset.id));
+}
+
+/** Call before drawing, while the bet is still on the page: its badge appears there. The toast says the same in words. */
+export function showOutcome(id, won, delta) {
+  const button = $(`#view-bets:not([hidden]) [data-id="${id}"]`);
+  const place = button && button.closest('.step, .card').getBoundingClientRect();
+  const visible = place && place.bottom > 0 && place.top < innerHeight - el.dock.offsetHeight;
+  const box = visible ? place : { left: 0, top: 0, width: innerWidth, height: innerHeight - el.dock.offsetHeight };
+  const div = document.createElement('div');
+  div.className = `moment ${won ? 'won' : visible ? 'lost' : ''}`;
+  div.setAttribute('aria-hidden', 'true');
+  div.innerHTML = badge(won, delta);
+  for (const side of ['left', 'top', 'width', 'height']) div.style[side] = box[side] + 'px';
+  for (const old of $$('.moment')) old.remove();
+  document.body.append(div);
+  setTimeout(() => div.classList.add('over'), HOLD_MS);
+  setTimeout(() => div.remove(), HOLD_MS + 300);
 }
 
 let shown = null; // { state, elo } on the page

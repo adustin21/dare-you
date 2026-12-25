@@ -1062,8 +1062,8 @@ form.inline .tf {
   }
 }
 .elo b.up {
-  background: var(--dy-color-odds-for);
-  color: var(--dy-color-on-odds-for);
+  background: var(--dy-color-win);
+  color: var(--dy-color-on-win);
   animation: pop var(--md-sys-motion-slow-spatial);
 }
 .elo b.down {
@@ -1086,6 +1086,112 @@ form.inline .tf {
     transform: translateX(5px);
   }
 }
+/* a badge over the place where the card was; on a loss the place flashes red */
+.moment {
+  position: fixed;
+  z-index: 15;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  border-radius: var(--md-sys-shape-large-increased);
+}
+/* the settle-up sheet shows its own badges */
+.sheet-dlg[open] ~ .moment {
+  display: none;
+}
+.moment .badge {
+  width: 128px;
+  height: 128px;
+  font: var(--md-sys-typescale-headline-small-emphasized);
+  animation: burst var(--md-sys-motion-slow-spatial);
+}
+.moment.lost {
+  animation: flash 500ms linear;
+}
+.moment.lost .badge {
+  animation: shake 400ms linear;
+}
+.moment.over {
+  opacity: 0;
+  transition: opacity var(--md-sys-motion-default-effects);
+}
+@keyframes burst {
+  from {
+    transform: scale(0.3) rotate(-60deg);
+  }
+}
+@keyframes flash {
+  from {
+    background: var(--md-sys-color-error);
+  }
+}
+
+/* ---------- drawings (graphics.js) ---------- */
+.badge,
+.spot {
+  position: relative;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  flex: none;
+}
+.badge {
+  width: 80px;
+  height: 80px;
+  font: var(--md-sys-typescale-title-medium-emphasized);
+  font-variant-numeric: tabular-nums;
+}
+.badge.won {
+  --shape: var(--dy-color-win);
+  color: var(--dy-color-on-win);
+}
+.badge.lost {
+  --shape: var(--md-sys-color-error);
+  color: var(--md-sys-color-on-error);
+}
+.shape {
+  position: absolute;
+  inset: 0;
+  fill: var(--shape);
+}
+.badge :is(.icon, b),
+.spot .icon {
+  position: relative;
+}
+.spot {
+  --shape: var(--md-sys-color-primary-container);
+  color: var(--md-sys-color-on-primary-container);
+  width: 96px;
+  height: 96px;
+  margin: 0 auto 16px;
+}
+.spot .icon {
+  width: 40px;
+  height: 40px;
+}
+
+/* ---------- settle-up sheet ---------- */
+.settle {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px;
+  background: var(--md-sys-color-surface-container);
+  border-radius: var(--md-sys-shape-extra-small);
+}
+.settle:first-child {
+  border-top-left-radius: var(--md-sys-shape-large);
+  border-top-right-radius: var(--md-sys-shape-large);
+}
+.settle:last-child {
+  border-bottom-left-radius: var(--md-sys-shape-large);
+  border-bottom-right-radius: var(--md-sys-shape-large);
+}
+.settle-t {
+  flex: 1;
+  min-width: 0;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

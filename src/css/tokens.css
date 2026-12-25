@@ -2,7 +2,8 @@
  * Material 3 Expressive tokens. Components in style.css use only these.
  * Colours: seed #e4572e, "vibrant" scheme from Google's material-color-utilities, standard contrast. The dark page is
  * darker than the scheme's own surface, so cards and odds stand out.
- * --dy-*: ours. The odds use the scheme's medium-contrast containers: loud on purpose, for my odds only.
+ * --dy-*: ours. Win is a gold harmonised with the seed, for the moment you win; a loss uses the error colour.
+ * The odds use the scheme's medium-contrast containers: loud on purpose, for my odds only.
  * success / info are custom colours harmonised with the seed (green #2a9d6f, blue #3a6ea5).
  */
 :root {
@@ -45,6 +46,8 @@
   --md-sys-color-on-info: #ffffff;
   --md-sys-color-info-container: #dae2ff;
   --md-sys-color-on-info-container: #294481;
+  --dy-color-win: #ffb95c;
+  --dy-color-on-win: #2a1700;
   --dy-color-odds-against: #cf2c27;
   --dy-color-on-odds-against: #ffffff;
   --dy-color-odds-for: #006e29;
@@ -206,6 +209,8 @@
     --md-sys-color-on-info: #0c2d69;
     --md-sys-color-info-container: #294481;
     --md-sys-color-on-info-container: #dae2ff;
+    --dy-color-win: #ffb95c;
+    --dy-color-on-win: #2a1700;
     --dy-color-odds-against: #ff5449;
     --dy-color-on-odds-against: #000000;
     --dy-color-odds-for: #47b25b;

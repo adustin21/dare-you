@@ -10,6 +10,7 @@ import { askDuration, whenChips, whenEnd, whenField } from './deadline-picker.js
 import { askChoice, askConfirm, askMenu, closeDialog, dialog, head } from './dialogs.js';
 import { el, toast } from './dom.js';
 import { esc, odds, pct, signed } from './html.js';
+import { showOutcome } from './motion.js';
 import { commit, renderAll, setTab } from './render.js';
 import { state, ui } from './state.js';
 import { stepEditor } from './step-editor.js';
@@ -18,7 +19,9 @@ const lossText = (t) => Math.round(Elo.lossOf(t.bet));
 
 function lose(t, reason) {
   const now = Date.now();
-  return Elo.resolve(state, t, 0, Elo.total(t, now) || null, now, reason);
+  const delta = Elo.resolve(state, t, 0, Elo.total(t, now) || null, now, reason);
+  showOutcome(t.id, false, delta);
+  return delta;
 }
 
 // ---------- finish ----------
@@ -76,6 +79,7 @@ async function finish(t) {
       ? `You beat my ${pct(t.bet.p)} bet.`
       : 'As I expected.';
   toast(`${praise} ${signed(delta)} Elo.`);
+  showOutcome(t.id, true, delta);
   commit();
   const parent = Tasks.byId(state, t.parentId);
   if (!parent || parent.status !== 'open' || Tasks.isDue(state, parent, now)) return;
@@ -334,7 +338,7 @@ const betActions = {
   recat: changeCategory,
 };
 
-/** act: the data-act of a button that belongs to the bet with this id. */
+/** act: the data-act of a button that belongs to the bet with this id. The result can be awaited. */
 export function onBetAction(act, id) {
   return betActions[act](Tasks.byId(state, id));
 }
