@@ -25,6 +25,7 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('message', (e) => {
   if (e.data === 'version?' && e.source) e.source.postMessage({ version: VERSION });
 });
+// ignoreVary: a server that sends "Vary: Origin" (vite preview does) would otherwise hide the cached files offline.
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
   e.respondWith(
@@ -36,6 +37,6 @@ self.addEventListener('fetch', (e) => {
         }
         return r;
       })
-      .catch(() => caches.match(e.request)),
+      .catch(() => caches.match(e.request, { ignoreVary: true })),
   );
 });
