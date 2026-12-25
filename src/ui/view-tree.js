@@ -42,7 +42,7 @@ const NO_CATEGORIES = '<div class="empty">No categories yet. Run the setup, or j
 
 /** closed: Set of ids of the categories that are folded. */
 export function treeView(state, closed) {
-  const { tree } = state, version = window.DY_VERSION;
+  const { tree } = state, version = __VERSION__;
   return `<h2>Experience tree</h2>
       <p class="legend">${LEGEND}</p>
       <div class="node"><span class="tx"><span class="nm">All</span><span class="st">${nodeStats(tree, Tree.shrunk(tree, []))}</span></span>

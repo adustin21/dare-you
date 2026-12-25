@@ -13,43 +13,8 @@
     if (matchMedia('(prefers-color-scheme: dark)').matches) document.getElementById('manifest').href = 'manifest-dark.json';
   </script>
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="tokens.css">
-  <link rel="stylesheet" href="style.css">
-  <!-- Every module, so the browser fetches them together instead of finding them import by import. -->
-  <link rel="modulepreload" href="js/main.js">
-  <link rel="modulepreload" href="js/logic/analyze.js">
-  <link rel="modulepreload" href="js/logic/categorizer.js">
-  <link rel="modulepreload" href="js/logic/dates.js">
-  <link rel="modulepreload" href="js/logic/elo.js">
-  <link rel="modulepreload" href="js/logic/model.js">
-  <link rel="modulepreload" href="js/logic/parser.js">
-  <link rel="modulepreload" href="js/logic/phrase.js">
-  <link rel="modulepreload" href="js/logic/session.js">
-  <link rel="modulepreload" href="js/logic/store.js">
-  <link rel="modulepreload" href="js/logic/tasks.js">
-  <link rel="modulepreload" href="js/logic/tree.js">
-  <link rel="modulepreload" href="js/logic/vocab.js">
-  <link rel="modulepreload" href="js/ui/bet-actions.js">
-  <link rel="modulepreload" href="js/ui/category-actions.js">
-  <link rel="modulepreload" href="js/ui/category-picker.js">
-  <link rel="modulepreload" href="js/ui/composer.js">
-  <link rel="modulepreload" href="js/ui/data-actions.js">
-  <link rel="modulepreload" href="js/ui/deadline-picker.js">
-  <link rel="modulepreload" href="js/ui/dialogs.js">
-  <link rel="modulepreload" href="js/ui/dom.js">
-  <link rel="modulepreload" href="js/ui/html.js">
-  <link rel="modulepreload" href="js/ui/icons.js">
-  <link rel="modulepreload" href="js/ui/layout.js">
-  <link rel="modulepreload" href="js/ui/render.js">
-  <link rel="modulepreload" href="js/ui/session-actions.js">
-  <link rel="modulepreload" href="js/ui/state.js">
-  <link rel="modulepreload" href="js/ui/step-editor.js">
-  <link rel="modulepreload" href="js/ui/updates.js">
-  <link rel="modulepreload" href="js/ui/view-bets.js">
-  <link rel="modulepreload" href="js/ui/view-history.js">
-  <link rel="modulepreload" href="js/ui/view-sheet.js">
-  <link rel="modulepreload" href="js/ui/view-tree.js">
-  <link rel="modulepreload" href="js/ui/wizard.js">
+  <link rel="stylesheet" href="/src/css/tokens.css">
+  <link rel="stylesheet" href="/src/css/style.css">
 </head>
 <body>
   <header class="top">
@@ -91,7 +56,6 @@
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <input id="import-file" type="file" accept="application/json,.json" hidden>
 
-  <script src="js/version.js"></script>
-  <script type="module" src="js/main.js"></script>
+  <script type="module" src="/src/main.js"></script>
 </body>
 </html>

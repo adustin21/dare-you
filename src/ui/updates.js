@@ -11,11 +11,12 @@ function offer(version) {
 }
 
 export async function watchForUpdates() {
+  if (!import.meta.env.PROD) return; // no service worker in development
   if (!('serviceWorker' in navigator) || !location.protocol.startsWith('http')) return;
   const sw = navigator.serviceWorker;
   sw.addEventListener('message', (ev) => {
     const version = ev.data && ev.data.version;
-    if (version && version !== window.DY_VERSION) offer(version);
+    if (version && version !== __VERSION__) offer(version);
   });
   sw.startMessages();
   try {
