@@ -1,8 +1,8 @@
 /*
  * Material 3 Expressive tokens. Components in style.css use only these.
- * Colours: seed #e4572e, "vibrant" scheme from Google's material-color-utilities, standard contrast. The dark page is
- * darker than the scheme's own surface, so cards and odds stand out.
- * --dy-*: ours. Win is a gold harmonised with the seed, for the moment you win; a loss uses the error colour.
+ * Colours: seed #e4572e, "vibrant" scheme from Google's material-color-utilities. The dark scheme is ours: near-black,
+ * barely tinted surfaces, brighter text and one loud accent (tone 70), from the same tonal palettes.
+ * --dy-*: ours. Win is a gold harmonised with the seed, for the moment you win; a loss uses odds-against.
  * The odds use the scheme's medium-contrast containers: loud on purpose, for my odds only.
  * success / info are custom colours harmonised with the seed (green #2a9d6f, blue #3a6ea5).
  */
@@ -25,15 +25,15 @@
   --md-sys-color-error-container: #ffdad6;
   --md-sys-color-on-error-container: #93000a;
   --md-sys-color-surface: #fff8f6;
-  --md-sys-color-on-surface: #271814;
-  --md-sys-color-on-surface-variant: #58413b;
+  --md-sys-color-on-surface: #181210;
+  --md-sys-color-on-surface-variant: #473834;
   --md-sys-color-surface-container-lowest: #ffffff;
   --md-sys-color-surface-container-low: #fff1ed;
   --md-sys-color-surface-container: #ffe9e4;
   --md-sys-color-surface-container-high: #ffe2db;
   --md-sys-color-surface-container-highest: #f9dcd5;
-  --md-sys-color-outline: #8c716a;
-  --md-sys-color-outline-variant: #e0c0b7;
+  --md-sys-color-outline: #715f5b;
+  --md-sys-color-outline-variant: #c1aca7;
   --md-sys-color-inverse-surface: #3d2c28;
   --md-sys-color-inverse-on-surface: #ffede8;
   --md-sys-color-inverse-primary: #ffb5a0;
@@ -171,8 +171,8 @@
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --md-sys-color-primary: #ffb5a0;
-    --md-sys-color-on-primary: #601400;
+    --md-sys-color-primary: #ff8b6a;
+    --md-sys-color-on-primary: #280400;
     --md-sys-color-primary-container: #872100;
     --md-sys-color-on-primary-container: #ffdbd1;
     --md-sys-color-secondary: #f2bb99;
@@ -187,18 +187,18 @@
     --md-sys-color-on-error: #690005;
     --md-sys-color-error-container: #93000a;
     --md-sys-color-on-error-container: #ffdad6;
-    --md-sys-color-surface: #180b07;
-    --md-sys-color-on-surface: #f9dcd5;
-    --md-sys-color-on-surface-variant: #e0c0b7;
-    --md-sys-color-surface-container-lowest: #100503;
-    --md-sys-color-surface-container-low: #271814;
-    --md-sys-color-surface-container: #2b1c18;
-    --md-sys-color-surface-container-high: #372622;
-    --md-sys-color-surface-container-highest: #42312c;
-    --md-sys-color-outline: #a78a83;
-    --md-sys-color-outline-variant: #58413b;
-    --md-sys-color-inverse-surface: #f9dcd5;
-    --md-sys-color-inverse-on-surface: #3d2c28;
+    --md-sys-color-surface: #0f0a08;
+    --md-sys-color-on-surface: #fbeeeb;
+    --md-sys-color-on-surface-variant: #e6d0ca;
+    --md-sys-color-surface-container-lowest: #060302;
+    --md-sys-color-surface-container-low: #1e1817;
+    --md-sys-color-surface-container: #251e1c;
+    --md-sys-color-surface-container-high: #2d2625;
+    --md-sys-color-surface-container-highest: #38312f;
+    --md-sys-color-outline: #ae9994;
+    --md-sys-color-outline-variant: #61514d;
+    --md-sys-color-inverse-surface: #fbeeeb;
+    --md-sys-color-inverse-on-surface: #2b2423;
     --md-sys-color-inverse-primary: #b12e00;
     --md-sys-color-scrim: #000000;
     --md-sys-color-success: #89d98f;

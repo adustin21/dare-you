@@ -1122,7 +1122,7 @@ form.inline .tf {
 }
 @keyframes flash {
   from {
-    background: var(--md-sys-color-error);
+    background: var(--dy-color-odds-against);
   }
 }
 
@@ -1146,8 +1146,8 @@ form.inline .tf {
   color: var(--dy-color-on-win);
 }
 .badge.lost {
-  --shape: var(--md-sys-color-error);
-  color: var(--md-sys-color-on-error);
+  --shape: var(--dy-color-odds-against);
+  color: var(--dy-color-on-odds-against);
 }
 .shape {
   position: absolute;
