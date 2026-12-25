@@ -7,7 +7,8 @@ export const SPARK = 0.5; // a spark stakes half of a normal bet
 export const COMEBACK = 1.5; // winnings of the small bet offered right after a loss
 const RUN_STEP = 0.25, // each clean segment in a row pays this much more
   RUN_MAX = 3;
-const CLEAN_BONUS = 0.25; // share of a whole bet's winnings, for a period without a slip
+const CLEAN_BONUS = 2, // times a whole bet's winnings, for a period without a slip
+  CLEAN_MAX = 0.75; // but at most this share of k
 
 /** Big swings while I'm still finding your level: 80 at first, 57 after 5 bets, 31 after 20, settling at 24. */
 export const kFor = (state) => 24 + 56 * Math.pow(0.9, state.user.games);
@@ -20,7 +21,8 @@ export const lossOf = (bet) => (bet.lose != null ? bet.lose : bet.k * Math.max(b
 
 /** run: clean segments in a row before this one. */
 export const runFactor = (run) => Math.min(1 + RUN_STEP * run, RUN_MAX);
-export const cleanBonus = (k, pAll) => k * (1 - pAll) * CLEAN_BONUS;
+/** Follows the odds, so a promise that is no effort still earns next to nothing. */
+export const cleanBonus = (k, pAll) => k * Math.min((1 - pAll) * CLEAN_BONUS, CLEAN_MAX);
 
 /** Change the visible rating, respecting the floor. Returns the change that was really applied. */
 export function adjust(state, delta, now) {

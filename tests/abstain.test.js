@@ -5,6 +5,7 @@ import * as Analyze from '../src/logic/analyze.js';
 import * as Dates from '../src/logic/dates.js';
 import * as Model from '../src/logic/model.js';
 import * as Parser from '../src/logic/parser.js';
+import * as Stakes from '../src/logic/stakes.js';
 
 const H = 3600000;
 const NOW = new Date(2026, 11, 22, 10, 0); // Tuesday
@@ -173,7 +174,31 @@ test('a promise that takes no effort earns almost nothing', () => {
   }
   const a = place(s, 168, "Don't skydive", T0 + 9000 * H);
   Abstain.clean(s, a, T0 + 9168 * H, true);
-  expect(a.eloDelta).toBeLessThan(1);
+  expect(a.eloDelta).toBeLessThan(3); // for a whole week
+});
+
+test('the bonus for a clean period follows the odds', () => {
+  expect(Stakes.cleanBonus(60, 0.92)).toBeCloseTo(9.6);
+  expect(Stakes.cleanBonus(60, 0.7)).toBeCloseTo(36);
+  expect(Stakes.cleanBonus(60, 0.1)).toBeCloseTo(45); // capped
+  expect(Stakes.cleanBonus(60, 0.999)).toBeLessThan(0.2);
+});
+
+test('one slip loses the bonus', () => {
+  const s = Model.fresh(),
+    a = place(s, 2);
+  Abstain.slip(s, a, T0 + 1000);
+  Abstain.clean(s, a, T0 + 2 * H);
+  expect(a.eloDelta).toBeCloseTo(a.bet.win - a.bet.lose);
+});
+
+test('the same habit cannot be bet on twice at the same time', () => {
+  const s = Model.fresh(),
+    a = place(s, 2);
+  expect(() => place(s, 1)).toThrow();
+  Abstain.slip(s, a, T0 + 1000);
+  expect(Abstain.comeback(s, a, T0 + 2000).status).toBe('open');
+  expect(place(s, 1, 'Later', T0 + 2 * H).status).toBe('open');
 });
 
 test('a comeback pays more and leaves the record of the habit alone', () => {

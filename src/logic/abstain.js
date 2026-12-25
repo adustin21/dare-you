@@ -67,9 +67,14 @@ function add(state, spec, bet, segs, now) {
   return a;
 }
 
+/** An open bet on the same habit in the same time: it would pay twice for one effort. The small one after a slip may overlap. */
+export const clash = (state, { habit: key, start, end }) =>
+  open(state).find((a) => !a.comeback && a.habit === key && a.start < end && a.end > start) || null;
+
 /** spec: { raw?, title, habit, start, end } */
 export function create(state, spec, now) {
   if (spec.end <= Math.max(now, spec.start)) throw new Error('Pick a time in the future');
+  if (clash(state, spec)) throw new Error('You already have a bet on this');
   return add(state, spec, offer(state, spec), segments(spec.start, spec.end), now);
 }
 

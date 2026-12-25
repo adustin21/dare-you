@@ -16,10 +16,12 @@ function card(a, now) {
     next = a.segs.find((s) => s.status === 'open' && s.end > now),
     started = a.start <= now,
     done = Abstain.cleanCount(a);
+  const bonus = a.bet.bonus >= 0.5 && a.segs.every((s) => s.status === 'open' || s.status === 'clean');
   const facts = dots([
     started ? `until ${esc(fmtWhen(a.end, now))}` : `starts ${esc(fmtWhen(a.start, now))}`,
     a.segs.length > 1 && `${done} of ${a.segs.length} clean`,
     a.run > 1 && `${a.run} in a row`,
+    a.segs.length > 1 && bonus && `${signed(a.bet.bonus)} bonus without a slip`,
   ]);
   const check =
     next && started

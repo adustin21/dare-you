@@ -216,6 +216,7 @@ const NEEDS = {
   category: 'a category',
   deadline: 'a deadline or session',
   period: 'a time to hold out',
+  clash: "a time that doesn't overlap your other bet on this",
   future: 'a deadline in the future',
   steps: "steps that fit into the task's time",
 };

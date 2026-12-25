@@ -63,7 +63,14 @@ function computeCards() {
     e.bet = null;
     if (!e.ready) return;
     if (e.abstain) {
-      e.bet = Abstain.offer(state, { habit: e.abstain.habit, start: e.start, end: e.end });
+      const spec = { habit: e.abstain.habit, start: e.start, end: e.end };
+      const twin = (x) => x.ready && x.abstain && x.abstain.habit === spec.habit && x.start < e.end && x.end > e.start;
+      if (Abstain.clash(state, spec) || ui.eff.slice(0, i).some(twin)) {
+        e.ready = false;
+        e.missing.push('clash');
+        return;
+      }
+      e.bet = Abstain.offer(state, spec);
       return;
     }
     // parallel: the other ready drafts in this batch compete for the same time
