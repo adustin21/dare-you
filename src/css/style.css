@@ -101,17 +101,26 @@ button:disabled {
   display: flex;
   align-items: center;
   gap: 8px;
+  flex: 1;
+  min-width: 0;
 }
 .elo-label {
   font: var(--md-sys-typescale-label-large);
   color: var(--md-sys-color-on-surface-variant);
 }
+.elo:has(b.up, b.down) #spark {
+  visibility: hidden;
+}
 .elo b {
-  font: var(--md-sys-typescale-headline-small-emphasized);
+  font: var(--dy-type-number);
   font-variant-numeric: tabular-nums;
   padding: 0 6px;
   margin: 0 -4px;
   border-radius: var(--md-sys-shape-small);
+}
+#spark {
+  flex: 0 1 64px;
+  min-width: 0;
 }
 #spark path {
   fill: none;
@@ -121,63 +130,38 @@ button:disabled {
   stroke-linejoin: round;
 }
 
-/* ---------- buttons ---------- */
-.btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-height: 48px;
-  padding: 0 24px;
-  border-radius: 24px; /* half the height and not "full", so the change of shape on press is visible from the start */
-  transition: border-radius var(--md-sys-motion-fast-spatial);
-  font: var(--md-sys-typescale-label-large);
-  letter-spacing: var(--md-sys-typescale-label-large-tracking);
-  background: var(--md-sys-color-secondary-container);
-  color: var(--md-sys-color-on-secondary-container); /* tonal */
-}
-.btn .icon {
-  width: 20px;
-  height: 20px;
-}
-.btn:not(:disabled):active {
-  border-radius: var(--md-sys-shape-small);
-}
-.btn.filled {
-  background: var(--md-sys-color-primary);
-  color: var(--md-sys-color-on-primary);
-}
-.btn.outlined {
-  background: transparent;
-  color: var(--md-sys-color-on-surface-variant);
-  border: 1px solid var(--md-sys-color-outline-variant);
+/* ---------- buttons: M3E components; here only size, colour and place ---------- */
+m3e-button {
+  --m3e-button-small-container-height: 48px;
+  --m3e-button-small-leading-space: 20px;
+  --m3e-button-small-trailing-space: 20px;
+  flex: none;
 }
 .btn.text {
-  background: transparent;
-  color: var(--md-sys-color-primary);
-  padding: 0 12px;
+  --m3e-button-small-leading-space: 12px;
+  --m3e-button-small-trailing-space: 12px;
 }
-.btn.text.danger {
-  color: var(--md-sys-color-error);
-}
-.btn:disabled {
-  background: color-mix(in srgb, var(--md-sys-color-on-surface) 10%, transparent);
-  color: color-mix(in srgb, var(--md-sys-color-on-surface) 38%, transparent);
+.btn.danger {
+  --m3e-text-button-label-text-color: var(--md-sys-color-error);
 }
 .btn.timer {
-  min-width: 112px;
-  padding: 0 20px 0 16px;
   font-variant-numeric: tabular-nums;
 }
 .btn.timer.running,
 .btn.live {
-  background: var(--md-sys-color-tertiary-container);
-  color: var(--md-sys-color-on-tertiary-container);
+  --m3e-tonal-button-container-color: var(--md-sys-color-tertiary-container);
+  --m3e-tonal-button-label-text-color: var(--md-sys-color-on-tertiary-container);
+  --m3e-tonal-button-icon-color: var(--md-sys-color-on-tertiary-container);
 }
-.btn.session {
-  min-height: 40px;
-  padding: 0 16px;
-  white-space: nowrap;
+.choice {
+  display: flex;
+  width: 100%;
+}
+.choice > * {
+  --m3e-button-small-leading-space: 4px;
+  --m3e-button-small-trailing-space: 4px;
+  flex: 1 1 0;
+  min-width: 0;
 }
 .icon-btn {
   width: 48px;
@@ -287,10 +271,24 @@ main {
 }
 .view h2,
 .side h2 {
-  font: var(--md-sys-typescale-title-small);
-  letter-spacing: var(--md-sys-typescale-title-small-tracking);
-  color: var(--md-sys-color-on-surface-variant);
-  margin: 8px 0 12px;
+  font: var(--md-sys-typescale-headline-medium-emphasized);
+  margin: 8px 0 16px;
+}
+.count {
+  display: inline-grid;
+  place-items: center;
+  vertical-align: middle;
+  min-width: 36px;
+  height: 36px;
+  padding: 0 8px;
+  margin-left: 4px;
+  font: var(--md-sys-typescale-title-medium-emphasized);
+  border-radius: var(--md-sys-shape-medium);
+  background: var(--md-sys-color-tertiary-container);
+  color: var(--md-sys-color-on-tertiary-container);
+}
+.view:not([hidden]) {
+  animation: rise var(--md-sys-motion-default-spatial);
 }
 .side {
   display: none;
@@ -298,7 +296,7 @@ main {
 .card,
 .draft,
 .stat {
-  border-radius: var(--md-sys-shape-large-increased);
+  border-radius: var(--md-sys-shape-extra-large);
 }
 .card {
   background: var(--md-sys-color-surface-container-low);
@@ -309,7 +307,12 @@ main {
   background: var(--md-sys-color-error-container);
   color: var(--md-sys-color-on-error-container);
 }
-.card.urgent :is(.meta, .link, .btn.text) {
+.card:is(.urgent, .due) .btn.text,
+.step.due .btn.text,
+.update .btn.text {
+  --m3e-text-button-label-text-color: currentColor;
+}
+.card.urgent :is(.meta, .link) {
   color: inherit;
 }
 .row {
@@ -328,10 +331,11 @@ main {
   margin-top: 4px;
 }
 .p-badge {
-  font: var(--md-sys-typescale-title-medium-emphasized);
+  font: var(--md-sys-typescale-title-large-emphasized);
+  font-weight: 800;
   font-variant-numeric: tabular-nums;
-  padding: 4px 12px;
-  border-radius: var(--md-sys-shape-small);
+  padding: 8px 16px;
+  border-radius: var(--md-sys-shape-large);
   white-space: nowrap;
 }
 .against {
@@ -346,31 +350,13 @@ main {
   background: var(--md-sys-color-error);
   color: var(--md-sys-color-on-error);
 }
-/* linear progress: what is done, a gap, the rest of the track with a stop dot at its end */
 .bar {
-  --done: var(--md-sys-color-primary);
-  --rest: var(--md-sys-color-secondary-container);
-  display: flex;
-  gap: 4px;
-  height: 4px;
+  display: block;
   margin: 16px 0 12px;
-  overflow: hidden;
-}
-.bar i {
-  flex: none;
-  min-width: 4px; /* a dot at 0% */
-  border-radius: 2px;
-  background: var(--done);
-}
-.bar::after {
-  content: '';
-  flex: 1;
-  border-radius: 2px;
-  background: radial-gradient(circle at calc(100% - 2px) 50%, var(--done) 2px, transparent 2.5px) var(--rest);
 }
 .card.urgent .bar {
-  --done: var(--md-sys-color-error);
-  --rest: var(--md-sys-color-surface);
+  --m3e-progress-indicator-color: var(--md-sys-color-error);
+  --m3e-progress-indicator-track-color: var(--md-sys-color-surface);
 }
 .actions {
   display: flex;
@@ -400,12 +386,27 @@ main {
 }
 .stat b {
   display: block;
-  font: var(--md-sys-typescale-headline-small-emphasized);
+  font: var(--dy-type-number);
   font-variant-numeric: tabular-nums;
 }
 .stat span {
   font: var(--md-sys-typescale-body-small);
   color: var(--md-sys-color-on-surface-variant);
+}
+.stat:nth-child(1) {
+  background: var(--md-sys-color-primary-container);
+  color: var(--md-sys-color-on-primary-container);
+}
+.stat:nth-child(2) {
+  background: var(--md-sys-color-tertiary-container);
+  color: var(--md-sys-color-on-tertiary-container);
+}
+.stat:nth-child(3) {
+  background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+}
+.stat span {
+  color: inherit;
 }
 .empty {
   padding: 24px 0;
@@ -669,8 +670,8 @@ body.kbd .tabs {
   grid-template-columns: auto 1fr;
   gap: 0 16px;
   align-items: center;
-  padding: 12px 16px;
-  border-radius: var(--md-sys-shape-large);
+  padding: 16px 20px;
+  border-radius: var(--md-sys-shape-extra-large);
   margin-top: 16px;
 }
 .betbox.against {
@@ -683,7 +684,7 @@ body.kbd .tabs {
 }
 .betbox .pct {
   grid-row: span 2;
-  font: var(--md-sys-typescale-display-medium-emphasized);
+  font: var(--dy-type-odds);
   font-variant-numeric: tabular-nums;
 }
 .betbox .verdict {
@@ -965,9 +966,10 @@ form.inline .tf {
   margin: 0 auto;
   min-height: 48px;
   padding: 14px 16px;
-  background: var(--md-sys-color-inverse-surface);
-  color: var(--md-sys-color-inverse-on-surface);
-  border-radius: var(--md-sys-shape-extra-small);
+  background: var(--dy-color-toast);
+  color: var(--dy-color-on-toast);
+  font: var(--md-sys-typescale-title-small);
+  border-radius: var(--md-sys-shape-large);
   box-shadow: var(--md-sys-elevation-3);
   opacity: 0;
   transform: translateY(8px);
@@ -1086,43 +1088,89 @@ form.inline .tf {
     transform: translateX(5px);
   }
 }
-/* a badge over the place where the card was; on a loss the place flashes red */
+/* a bet is settled: the page blurs, the card stays in front with the badge on it, then both leave */
 .moment {
   position: fixed;
+  inset: 0;
   z-index: 15;
-  display: grid;
-  place-items: center;
-  pointer-events: none;
-  border-radius: var(--md-sys-shape-large-increased);
+  background: color-mix(in srgb, var(--md-sys-color-scrim) 64%, transparent);
+  backdrop-filter: blur(12px);
+  animation: dim var(--md-sys-motion-default-effects);
+  transition: opacity 300ms;
 }
-/* the settle-up sheet shows its own badges */
-.sheet-dlg[open] ~ .moment {
-  display: none;
+/* the rating counts in plain sight */
+body:has(> .moment) .top {
+  z-index: 16;
+  background: none;
+  pointer-events: none;
+}
+body:has(> .moment) .btn.session {
+  visibility: hidden;
+}
+body:has(> .moment) .elo:not(:has(b.up, b.down)) {
+  color: var(--dy-color-on-scrim);
+}
+.moment .card {
+  position: absolute;
+  margin: 0;
+  transition: transform 300ms cubic-bezier(0.3, 0, 0.8, 0.15);
 }
 .moment .badge {
-  width: 128px;
-  height: 128px;
-  font: var(--md-sys-typescale-headline-small-emphasized);
-  animation: burst var(--md-sys-motion-slow-spatial);
+  position: absolute;
+  left: 50%;
+  top: var(--middle);
+  width: 200px;
+  height: 200px;
+  margin: -100px;
+  font: var(--dy-type-odds);
+  animation: burst var(--md-sys-motion-slow-spatial) 120ms backwards;
 }
-.moment.lost {
-  animation: flash 500ms linear;
+.moment .badge .icon {
+  width: 40px;
+  height: 40px;
 }
-.moment.lost .badge {
-  animation: shake 400ms linear;
+.moment.won .badge .shape {
+  animation: turn 1900ms linear;
+}
+.moment.lost .card {
+  animation: shake 400ms linear 200ms;
+}
+.moment.lost .card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--dy-color-odds-against);
+  opacity: 0.35;
+  animation: flash 500ms linear 200ms;
 }
 .moment.over {
   opacity: 0;
-  transition: opacity var(--md-sys-motion-default-effects);
+}
+.moment.won.over .card {
+  transform: translateY(-48px) scale(0.9);
+}
+.moment.lost.over .card {
+  transform: translateY(96px) rotate(4deg);
+}
+@keyframes dim {
+  from {
+    opacity: 0;
+  }
 }
 @keyframes burst {
   from {
-    transform: scale(0.3) rotate(-60deg);
+    transform: scale(0) rotate(-90deg);
+  }
+}
+@keyframes turn {
+  to {
+    transform: rotate(60deg);
   }
 }
 @keyframes flash {
   from {
-    background: var(--dy-color-odds-against);
+    opacity: 0.9;
   }
 }
 
@@ -1241,23 +1289,15 @@ form.stack {
 .act-row .end {
   margin-left: auto;
 }
-.act-row > .btn.text:first-child {
-  margin-left: -12px;
-}
 .card .bar {
   margin: 12px 0 0;
-}
-.card .btn.timer {
-  min-width: 0;
-  padding: 0 20px 0 16px;
 }
 .card.due {
   background: var(--md-sys-color-tertiary-container);
   color: var(--md-sys-color-on-tertiary-container);
 }
 .card.due > :is(.meta, .stake) :is(.win, .loss),
-.card.due > .meta,
-.card.due > .act-row .btn.text {
+.card.due > .meta {
   color: inherit;
 }
 .due-h {
@@ -1321,15 +1361,11 @@ form.stack {
   font-variant-numeric: tabular-nums;
 }
 .steps .btn.timer {
-  min-width: 48px;
-  padding: 0 12px;
-  gap: 4px;
-  background: transparent;
-  color: var(--md-sys-color-on-surface-variant);
+  --m3e-button-small-leading-space: 12px;
+  --m3e-button-small-trailing-space: 12px;
 }
-.steps .btn.timer.running {
-  background: var(--md-sys-color-tertiary-container);
-  color: var(--md-sys-color-on-tertiary-container);
+.steps .btn.timer:not(.running) {
+  --m3e-tonal-button-container-color: transparent;
 }
 .step-x {
   padding: 0 8px 4px 48px;
@@ -1352,7 +1388,7 @@ form.stack {
   color: var(--md-sys-color-on-tertiary-container);
   border-radius: var(--md-sys-shape-small);
 }
-.step.due > :is(.step-r, .step-x) :is(.sub, .meta, .link, .btn.text) {
+.step.due > :is(.step-r, .step-x) :is(.sub, .meta, .link) {
   color: inherit;
 }
 .steps details > summary {
@@ -1493,7 +1529,8 @@ form.stack {
   margin-left: -8px;
 }
 .step-x .btn.text {
-  padding: 0 8px;
+  --m3e-button-small-leading-space: 8px;
+  --m3e-button-small-trailing-space: 8px;
 }
 
 /* ---------- update banner ---------- */
@@ -1510,9 +1547,6 @@ form.stack {
 }
 .update[hidden] {
   display: none;
-}
-.update .btn.text {
-  color: inherit;
 }
 .version {
   margin: 16px 0 0;

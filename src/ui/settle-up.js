@@ -32,7 +32,7 @@ const askNext = (tasks) =>
         `<div class="dlg-body">${tasks.map(row).join('')}</div>` +
         (tasks.some(isOpen)
           ? ''
-          : '<div class="actions"><button type="button" class="btn filled" data-act="close">OK</button></div>'),
+          : '<div class="actions"><m3e-button class="btn filled big" variant="filled" size="medium" data-act="close">OK</m3e-button></div>'),
       { onAct: (act, b) => finish({ act, id: b.dataset.id }), onDismiss: () => finish(null) },
     ),
   );

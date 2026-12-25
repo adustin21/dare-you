@@ -79,7 +79,7 @@ export function updateClocks() {
   for (const n of $$('[data-bar]')) {
     const start = +n.dataset.start,
       end = +n.dataset.end;
-    n.style.width = Math.min(100, Math.max(0, ((now - start) / (end - start)) * 100)).toFixed(1) + '%';
+    n.value = Math.min(100, Math.max(0, ((now - start) / (end - start)) * 100));
   }
   for (const n of $$('[data-timer]')) {
     const t = Tasks.byId(state, n.dataset.timer);

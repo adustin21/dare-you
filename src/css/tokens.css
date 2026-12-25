@@ -46,6 +46,9 @@
   --md-sys-color-on-info: #ffffff;
   --md-sys-color-info-container: #dae2ff;
   --md-sys-color-on-info-container: #294481;
+  --dy-color-toast: var(--md-sys-color-inverse-surface);
+  --dy-color-on-toast: var(--md-sys-color-inverse-on-surface);
+  --dy-color-on-scrim: #ffffff;
   --dy-color-win: #ffb95c;
   --dy-color-on-win: #2a1700;
   --dy-color-odds-against: #cf2c27;
@@ -54,7 +57,9 @@
   --dy-color-on-odds-for: #ffffff;
 
   --md-ref-typeface: Roboto, system-ui, -apple-system, 'Segoe UI', 'Noto Sans', sans-serif;
-  --md-sys-typescale-display-medium-emphasized: 500 45px/52px var(--md-ref-typeface);
+  --md-sys-typescale-headline-medium-emphasized: 500 28px/36px var(--md-ref-typeface);
+  --dy-type-number: 800 32px/40px var(--md-ref-typeface);
+  --dy-type-odds: 800 57px/64px var(--md-ref-typeface);
   --md-sys-typescale-headline-small-emphasized: 500 24px/32px var(--md-ref-typeface);
   --md-sys-typescale-title-large-emphasized: 500 22px/28px var(--md-ref-typeface);
   --md-sys-typescale-title-medium-emphasized: 700 16px/24px var(--md-ref-typeface);
@@ -209,6 +214,8 @@
     --md-sys-color-on-info: #0c2d69;
     --md-sys-color-info-container: #294481;
     --md-sys-color-on-info-container: #dae2ff;
+    --dy-color-toast: var(--md-sys-color-surface-container-highest);
+    --dy-color-on-toast: var(--md-sys-color-on-surface);
     --dy-color-win: #ffb95c;
     --dy-color-on-win: #2a1700;
     --dy-color-odds-against: #ff5449;

@@ -42,7 +42,7 @@ function sheetHTML(path, node) {
     head(Tree.label(path)) +
     `<div class="muted">Words that point here. Tap one to forget it.</div>
           <div class="dlg-body"><div class="cloud">${wordCloud(node)}</div>
-          <form class="inline">${field('Add words', 'name="v" enterkeyhint="done"', '', 'Short name, Nickname')}<button class="btn">Add</button></form>
+          <form class="inline">${field('Add words', 'name="v" enterkeyhint="done"', '', 'Short name, Nickname')}<m3e-button class="btn" variant="tonal" size="small" type="submit">Add</m3e-button></form>
           <div class="grid-chips">${actions.join('')}</div></div>`
   );
 }

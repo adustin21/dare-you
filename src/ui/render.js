@@ -11,9 +11,9 @@ import { historyView } from './view-history.js';
 import { treeView } from './view-tree.js';
 
 function sessionLabel(session, now) {
-  if (!session) return `${icon('hourglass_top')}Start session`;
+  if (!session) return `${icon('hourglass_top', 'icon')}Start session`;
   const end = Session.endTime(session);
-  return `${icon('hourglass_top')}<span><span data-left data-end="${end}">${fmtLeft(end - now)}</span> left</span>`;
+  return `${icon('hourglass_top', 'icon')}<span><span data-left data-end="${end}">${fmtLeft(end - now)}</span> left</span>`;
 }
 
 function renderHeader(now) {

@@ -9,7 +9,7 @@ import { pickCategory } from './category-picker.js';
 import { askDuration, whenChips, whenEnd, whenField } from './deadline-picker.js';
 import { askChoice, askConfirm, askMenu, closeDialog, dialog, head } from './dialogs.js';
 import { el, toast } from './dom.js';
-import { esc, odds, pct, signed } from './html.js';
+import { choiceBar, esc, odds, pct, signed } from './html.js';
 import { showOutcome } from './motion.js';
 import { commit, renderAll, setTab } from './render.js';
 import { state, ui } from './state.js';
@@ -17,11 +17,11 @@ import { stepEditor } from './step-editor.js';
 
 const lossText = (t) => Math.round(Elo.lossOf(t.bet));
 
+/** Returns the change in Elo, and the moment on screen as a promise. */
 function lose(t, reason) {
   const now = Date.now();
   const delta = Elo.resolve(state, t, 0, Elo.total(t, now) || null, now, reason);
-  showOutcome(t.id, false, delta);
-  return delta;
+  return { delta, shown: showOutcome(t, delta) };
 }
 
 // ---------- finish ----------
@@ -79,8 +79,9 @@ async function finish(t) {
       ? `You beat my ${pct(t.bet.p)} bet.`
       : 'As I expected.';
   toast(`${praise} ${signed(delta)} Elo.`);
-  showOutcome(t.id, true, delta);
+  const shown = showOutcome(t, delta);
   commit();
+  await shown;
   const parent = Tasks.byId(state, t.parentId);
   if (!parent || parent.status !== 'open' || Tasks.isDue(state, parent, now)) return;
   const g = Tasks.progress(state, parent);
@@ -110,15 +111,14 @@ const REPLAN = {
   },
 };
 
-function progressChips(current) {
-  return [0, 0.25, 0.5, 0.75]
-    .map(
-      (v) =>
-        `<button type="button" class="chip ${current === v ? 'on' : ''}"` +
-        ` data-act="prog" data-v="${v}" aria-pressed="${current === v}">${v ? pct(v) : 'Nothing yet'}</button>`,
-    )
-    .join('');
-}
+const progressChoice = (current) =>
+  choiceBar(
+    [0, 0.25, 0.5, 0.75].map((v) => ({
+      label: v ? pct(v) : '0%',
+      attrs: `data-act="prog" data-v="${v}"`,
+      on: current === v,
+    })),
+  );
 
 /** Your progress so far, rounded down to one of the chips. */
 function knownProgress(t) {
@@ -148,7 +148,7 @@ function replan(t, mode) {
     const now = Date.now(),
       end = whenEnd(picked, typed, now),
       bad = problem(end, now);
-    $d('.rp-prog').innerHTML = progressChips(prog);
+    $d('.rp-prog').innerHTML = progressChoice(prog);
     $d('.rp-when').innerHTML = whenChips(typed ? null : picked, allowSession);
     $d('.rp-odds').innerHTML = bad
       ? `<div class="betbox pending">${esc(bad)}</div>`
@@ -197,8 +197,8 @@ function replan(t, mode) {
       <div class="dlg-body"><div><div class="ask-h">How far did you get?</div><div class="grid-chips rp-prog"></div></div>
         <div><div class="ask-h">New deadline</div><div class="grid-chips rp-when"></div>${whenField()}</div>
         <div class="rp-odds" aria-live="polite"></div></div>
-      <div class="actions"><button type="button" class="btn text" data-act="close">Cancel</button>
-        <button type="button" class="btn filled" data-act="ok">${extending ? `Extend for ${cost}` : 'Take the bet'}</button></div>`,
+      <div class="actions"><m3e-button class="btn text" variant="text" size="small" data-act="close">Cancel</m3e-button>
+        <m3e-button class="btn filled big" variant="filled" size="medium" data-act="ok">${extending ? `Extend for ${cost}` : 'Take the bet'}</m3e-button></div>`,
     {
       onAct: (act, b) => {
         if (actions[act]) actions[act](b);
@@ -276,9 +276,10 @@ function toggleTimer(t) {
 async function giveUp(t) {
   if (!(await askConfirm('Give up this bet?', 'Give up', `“${t.title}” costs you ${lossText(t)} Elo.`))) return;
   if (t.status !== 'open') return;
-  const delta = lose(t, 'gave up');
+  const { delta, shown } = lose(t, 'gave up');
   toast(`I called it. ${signed(delta)} Elo. You can repeat or split it from History.`, 4000);
   commit();
+  await shown;
 }
 
 function cancel(t) {

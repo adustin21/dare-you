@@ -1,6 +1,6 @@
 # Dare You
 
-A local-only, mobile-first app that bets against the user finishing their tasks. Plain HTML, CSS and JS with no server and no runtime dependencies: Vite, Vitest, ESLint and Prettier are dev tools only. GitHub Actions checks, builds and deploys `main` to GitHub Pages (`.github/workflows/deploy.yml`), so **pushing to `main` is a release**.
+A local-only, mobile-first app that bets against the user finishing their tasks. Plain HTML, CSS and JS with no server and no framework. One UI library, `@m3e/web` (M3 Expressive web components, with its peer `lit`), bundled by Vite so the app works offline; never load anything from a CDN. GitHub Actions checks, builds and deploys `main` to GitHub Pages (`.github/workflows/deploy.yml`), so **pushing to `main` is a release**.
 
 ## Every release
 - Raise `version` in `package.json` (`npm version <number> --no-git-tag-version` also updates the lockfile). The page shows it, and `src/sw.js` uses it to offer "Version N is ready". Without a new number, installed apps don't announce the update.
@@ -9,7 +9,7 @@ A local-only, mobile-first app that bets against the user finishing their tasks.
 ## Tests
 Node 22.13 or newer (`.nvmrc`); run `npm ci` once.
 
-- `npm run dev`: the app with live reload, without a service worker.
+- `npm run dev`: the app with live reload, without a service worker. A plain file server (`python3 -m http.server`) no longer works: the source needs Vite.
 - `npm test`: all tests, in Node.
 - `npm run build`, then `npm run preview`: the built app, with the service worker. Check offline use and updates here.
 - `npm run format`: Prettier. If `npm run format:check` still complains, run it again.
@@ -30,7 +30,7 @@ Native ES modules, named exports only. `src/main.js` is the page's only entry po
 - `view-*.js` turn state into HTML strings, `html.js` has the shared pieces. Escape user text with `esc`.
 - `composer.js`: typing, draft cards, placing bets. `*-actions.js`: what the buttons do. A button's `data-act` is the key in an action table. `main.js` handles clicks in the views, `watchComposer` those on draft cards, and each dialog its own.
 - `state.js` holds the only copy of the state. Replace it with `setState`; after changing it, call `commit()` from `render.js`.
-- `motion.js`: a bet locking in, the badge when one is settled, and the rating counting up or down.
+- `motion.js`: a bet locking in, the blurred moment when one is settled (`showOutcome`, a promise), and the rating counting up or down.
 - `graphics.js`: the badges and the pictures on empty screens, as inline SVG coloured by CSS. `settle-up.js`: the sheet when time is up.
 - `dialogs.js`: `dialog`, and `ask*` for questions that return a promise.
 
@@ -47,7 +47,7 @@ Native ES modules, named exports only. `src/main.js` is the page's only entry po
 - **Category names** are compared with `Tree.norm`, which ignores case and punctuation. After any rename, move, merge or delete, task paths and unplaced drafts must follow (`Tree.follow`, `draftsFollow`).
 
 ## Design
-- Material 3 Expressive, in plain CSS. Use the tokens in `src/css/tokens.css`, never raw colours. Tap targets are at least 48px.
+- Material 3 Expressive. Buttons, button groups and progress bars are `@m3e/web` components: write them with `button` and `choiceBar` from `html.js`, import each component in `main.js` (never `/all`), and style them through their `--m3e-*` variables. The rest is our own CSS. No standard `m3e-button-group` around action buttons: it moves the pressed button and loses taps near its edge. Use the tokens in `src/css/tokens.css`, never raw colours. Tap targets are at least 48px.
 - Motion: `spatial` springs for position, size and shape, `effects` for colour and opacity. The views are redrawn often, so one-time animations are classes that `motion.js` adds after drawing, never part of the HTML.
 - The dark page colour is also in `index.html` (`theme-color`) and `public/manifest-dark.json`.
 - Bet cards stay calm: one row of buttons, no graphics, everything else in the ⋮ menu. Graphics belong to the moments when a bet changes state. Steps are rows, not nested cards.

@@ -1,4 +1,7 @@
 /* Entry point: connects the page to the actions and starts the clocks. */
+import '@m3e/web/button';
+import '@m3e/web/button-group';
+import '@m3e/web/progress-indicator';
 import * as Session from './logic/session.js';
 import { onBetAction } from './ui/bet-actions.js';
 import { addRootCategory, openCategory } from './ui/category-actions.js';

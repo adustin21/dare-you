@@ -60,8 +60,8 @@ function editorHTML(parent, o, had) {
           <div class="total" aria-live="polite"></div>
           <div class="grid-chips"><button type="button" class="chip" data-act="add-row">${icon('add')}Add step</button>${halves}</div>
           ${deadline}</div>
-        <div class="actions"><button type="button" class="btn text" data-act="close">Cancel</button>
-          <button type="button" class="btn filled" data-act="ok">Save steps</button></div>`
+        <div class="actions"><m3e-button class="btn text" variant="text" size="small" data-act="close">Cancel</m3e-button>
+          <m3e-button class="btn filled big" variant="filled" size="medium" data-act="ok">Save steps</m3e-button></div>`
   );
 }
 

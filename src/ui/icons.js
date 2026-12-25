@@ -37,5 +37,6 @@ const PATHS = {
   undo: 'M259-200v-60h310q70 0 120.5-46.5T740-422q0-69-50.5-115.5T569-584H274l114 114-42 42-186-186 186-186 42 42-114 114h294q95 0 163.5 64T800-422q0 94-68.5 158T568-200H259Z',
 };
 /** Decorative by default: put the accessible name on the button. */
-export const icon = (name) =>
-  `<svg class="icon" viewBox="0 -960 960 960" aria-hidden="true" focusable="false"><path d="${PATHS[name]}"/></svg>`;
+/** slot: place inside a library component, such as "icon" in a button. */
+export const icon = (name, slot) =>
+  `<svg class="icon"${slot ? ` slot="${slot}"` : ''} viewBox="0 -960 960 960" aria-hidden="true" focusable="false"><path d="${PATHS[name]}"/></svg>`;

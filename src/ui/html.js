@@ -1,5 +1,6 @@
 /* Small HTML builders shared by the views and the dialogs. Escape user text with esc(). */
 import * as Elo from '../logic/elo.js';
+import { icon } from './icons.js';
 
 const ENTITIES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 export const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ENTITIES[c]);
@@ -40,9 +41,32 @@ export function odds(b, tail, below) {
       <div class="stakes">${stakes(b)}${tail || ''}</div>${below || ''}</div>`;
 }
 
+// ---------- buttons (M3E components, registered in main.js) ----------
+const VARIANTS = ['filled', 'outlined', 'text'];
+
+/**
+ * cls: a variant (filled, outlined, text; otherwise tonal), "big" for the main action of a sheet, and classes for the layout.
+ * attrs: raw attributes. label: HTML. iconName: an icon in front.
+ */
+export function button(cls, attrs, label, iconName) {
+  const words = cls.split(' '),
+    variant = VARIANTS.find((v) => words.includes(v)) || 'tonal';
+  return (
+    `<m3e-button class="btn ${cls}" variant="${variant}" size="${words.includes('big') ? 'medium' : 'small'}" ${attrs}>` +
+    `${iconName ? icon(iconName, 'icon') : ''}${label}</m3e-button>`
+  );
+}
+
+/** One choice out of a few short ones, as one connected bar. options: { label, attrs, on }. */
+export const choiceBar = (options) =>
+  '<m3e-button-group class="choice" variant="connected">' +
+  options
+    .map((o) => `<m3e-button variant="tonal" toggle ${o.on ? 'selected' : ''} ${o.attrs}>${o.label}</m3e-button>`)
+    .join('') +
+  '</m3e-button-group>';
+
 /** Button for one bet. label: HTML. */
-export const taskButton = (act, t, label, cls) =>
-  `<button type="button" class="btn ${cls || 'text'}" data-act="${act}" data-id="${t.id}">${label}</button>`;
+export const taskButton = (act, t, label, cls) => button(cls || 'text', `data-act="${act}" data-id="${t.id}"`, label);
 
 /** The rating curve in the header, as an SVG path. */
 export function sparkline(history) {

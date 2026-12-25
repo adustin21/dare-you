@@ -56,8 +56,8 @@ export function wizard() {
         `<div class="muted">Pick the big areas of your life. Two or three is plenty, you can change everything later.</div>
         <div class="dlg-body"><div class="grid-chips">${offered.map(areaChip).join('')}</div>
         <form>${field('Add your own', 'name="v" enterkeyhint="done"', '', 'One area, Another area')}</form></div>
-        <div class="actions"><button type="button" class="btn text" data-act="close">Skip</button>
-          <button type="button" class="btn filled" data-act="next">Next</button></div>`,
+        <div class="actions"><m3e-button class="btn text" variant="text" size="small" data-act="close">Skip</m3e-button>
+          <m3e-button class="btn filled big" variant="filled" size="medium" data-act="next">Next</m3e-button></div>`,
       {
         onAct: (act, b) => {
           if (act === 'area') return toggleArea(b);
@@ -104,8 +104,8 @@ export function wizard() {
       head('What goes inside?') +
         `<div class="muted">All optional. Commas separate, / goes deeper. “Also known as” is how you refer to it in a sentence.</div>
         <div class="dlg-body">${[...chosen].map(areaFields).join('')}</div>
-        <div class="actions"><button type="button" class="btn text" data-act="back">Back</button>
-          <button type="button" class="btn filled" data-act="finish">Done</button></div>`,
+        <div class="actions"><m3e-button class="btn text" variant="text" size="small" data-act="back">Back</m3e-button>
+          <m3e-button class="btn filled big" variant="filled" size="medium" data-act="finish">Done</m3e-button></div>`,
       {
         onAct: (act) => {
           remember();

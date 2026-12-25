@@ -49,7 +49,8 @@ function childRow(node, level) {
 function browse(level, suggestion) {
   const node = Tree.find(state.tree, level) || state.tree;
   const here = level.length ? level[level.length - 1] : null;
-  const crumb = (label, n) => `<button type="button" class="btn text" data-act="crumb" data-n="${n}">${label}</button>`;
+  const crumb = (label, n) =>
+    `<m3e-button class="btn text" variant="text" size="small" data-act="crumb" data-n="${n}">${label}</m3e-button>`;
   const crumbs = [crumb('All', 0)].concat(level.map((s, i) => icon('chevron_right') + crumb(esc(s), i + 1))).join(' ');
   const edit =
     suggestion && !here

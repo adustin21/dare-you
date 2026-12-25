@@ -5,7 +5,7 @@ import * as Session from '../logic/session.js';
 import * as Tasks from '../logic/tasks.js';
 import * as Tree from '../logic/tree.js';
 import { spot } from './graphics.js';
-import { dots, esc, pct, short, side, signed, stakes, taskButton } from './html.js';
+import { button, dots, esc, pct, short, side, signed, stakes, taskButton } from './html.js';
 import { icon } from './icons.js';
 
 const { fmtDur, fmtLeft, fmtWhen } = Dates;
@@ -30,10 +30,8 @@ function timerButton(t, now, label) {
   const name = `${running ? 'Pause' : 'Start'} timer${label ? ' for ' + esc(label) : ''}`;
   const time =
     label && !running && spent < 1 / 60 ? '' : `<span data-timer="${t.id}">${Dates.clock(spent * 60000)}</span>`;
-  return (
-    `<button type="button" class="btn timer ${running ? 'running' : ''}" data-act="timer" data-id="${t.id}"` +
-    ` aria-label="${name}">${icon(running ? 'pause' : 'play_arrow')}${time}</button>`
-  );
+  const attrs = `data-act="timer" data-id="${t.id}" aria-label="${name}"`;
+  return button(`timer ${running ? 'running' : ''}`, attrs, time, running ? 'pause' : 'play_arrow');
 }
 
 function splitLabel(state, t) {
@@ -44,18 +42,15 @@ function splitLabel(state, t) {
 const result = (t) => `<span class="${t.status === 'won' ? 'win' : 'loss'}">${signed(t.eloDelta)}</span>`;
 const settledTitle = (t) => `<span>${icon(t.status === 'won' ? 'check' : 'close')}${esc(t.title)}</span>${result(t)}`;
 
-/** Steps done, or without steps the time that has passed. */
+/** Steps done, or without steps the time that has passed. It makes waves while the timer runs. */
 function progressBar(t, now, end, steps) {
-  if (steps.total) {
-    const width = ((steps.done / steps.total) * 100).toFixed(0);
-    return `<div class="bar" role="img" aria-label="${steps.done} of ${steps.total} steps done"><i style="width:${width}%"></i></div>`;
-  }
+  const bar = (value, attrs) =>
+    `<m3e-linear-progress-indicator class="bar" variant="${t.timer.since ? 'wavy' : 'flat'}"` +
+    ` value="${Math.min(100, Math.max(0, value)).toFixed(1)}" ${attrs}></m3e-linear-progress-indicator>`;
+  if (steps.total)
+    return bar((steps.done / steps.total) * 100, `aria-label="${steps.done} of ${steps.total} steps done"`);
   const passed = ((now - t.createdAt) / (end - t.createdAt)) * 100;
-  const width = Math.min(100, Math.max(0, passed)).toFixed(1);
-  return (
-    '<div class="bar" aria-hidden="true">' +
-    `<i data-bar data-start="${t.createdAt}" data-end="${end}" style="width:${width}%"></i></div>`
-  );
+  return bar(passed, `aria-hidden="true" data-bar data-start="${t.createdAt}" data-end="${end}"`);
 }
 
 // ---------- card and row ----------
@@ -162,7 +157,7 @@ function settledSteps(parent, list, open) {
 
 // ---------- the view ----------
 function emptyView(state) {
-  const setup = '<button type="button" class="btn" data-act="wizard">Set up categories</button>';
+  const setup = '<m3e-button class="btn" variant="tonal" size="small" data-act="wizard">Set up categories</m3e-button>';
   const examples = EXAMPLES.map((x) => `<button type="button" class="example" data-act="example">${esc(x)}</button>`);
   return `<div class="empty">${spot('casino-fill')}<p><b>No open bets.</b><br>Type what you'll get done below and I'll bet on whether you actually will.</p>
         ${state.tree.children.length ? '' : setup}
@@ -211,5 +206,7 @@ export function betsView(state, now, view) {
         )}</ul>`;
   };
   const card = (t) => (isOpen(t) ? openCard(state, t, now, stepsOf(t)) : settledCard(state, t, stepsOf(t)));
-  return `<h2>Open bets · ${open.length}</h2>` + order(rootsOf(state, open)).map(card).join('');
+  return (
+    `<h2>Open bets <span class="count">${open.length}</span></h2>` + order(rootsOf(state, open)).map(card).join('')
+  );
 }

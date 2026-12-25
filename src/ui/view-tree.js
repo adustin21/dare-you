@@ -64,9 +64,9 @@ export function treeView(state, closed) {
         <button type="button" class="icon-btn" data-act="add-root" aria-label="Add category">${icon('add')}</button></div>
       <div class="tree">${branch(state, closed, tree, [])}</div>
       ${tree.children.length ? '' : NO_CATEGORIES}
-      <div class="settings"><button type="button" class="btn" data-act="wizard">Setup wizard</button>
-        <button type="button" class="btn outlined" data-act="export">Export</button>
-        <button type="button" class="btn outlined" data-act="import">Import</button>
-        <button type="button" class="btn text danger" data-act="reset">Reset</button></div>
+      <div class="settings"><m3e-button class="btn" variant="tonal" size="small" data-act="wizard">Setup wizard</m3e-button>
+        <m3e-button class="btn outlined" variant="outlined" size="small" data-act="export">Export</m3e-button>
+        <m3e-button class="btn outlined" variant="outlined" size="small" data-act="import">Import</m3e-button>
+        <m3e-button class="btn text danger" variant="text" size="small" data-act="reset">Reset</m3e-button></div>
       ${version ? `<p class="version">Version ${version}</p>` : ''}`;
 }

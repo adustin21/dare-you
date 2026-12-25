@@ -4,7 +4,8 @@ import { el } from './dom.js';
 
 function offer(version) {
   const bar = el.update;
-  if (bar.hidden) bar.innerHTML = '<span></span><button type="button" class="btn text">Reload</button>';
+  if (bar.hidden)
+    bar.innerHTML = '<span></span><m3e-button class="btn text" variant="text" size="small">Reload</m3e-button>';
   bar.firstChild.textContent = `Version ${version} is ready.`;
   bar.lastChild.onclick = () => location.reload();
   bar.hidden = false;

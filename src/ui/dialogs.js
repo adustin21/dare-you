@@ -99,7 +99,7 @@ export function askText(title, value, example, label) {
   const html =
     plainHead(title) +
     `<form class="stack">${field(label || 'Name', 'name="v" enterkeyhint="done"', value, example)}
-        <div class="dlg-actions"><button type="button" class="btn text" data-act="close">Cancel</button><button class="btn text">OK</button></div></form>`;
+        <div class="dlg-actions"><m3e-button class="btn text" variant="text" size="small" data-act="close">Cancel</m3e-button><m3e-button class="btn text" variant="text" size="small" type="submit">OK</m3e-button></div></form>`;
   return ask((finish) => {
     dialog(html, {
       basic: true,
@@ -118,8 +118,8 @@ export function askText(title, value, example, label) {
 
 /** title: the question; body: what will happen. Resolves to true or false. */
 export function askConfirm(title, okLabel, body) {
-  const html = `${plainHead(title)}${muted(body)}<div class="dlg-actions"><button type="button" class="btn text" data-act="close">Cancel</button>
-          <button type="button" class="btn text" data-act="ok">${esc(okLabel)}</button></div>`;
+  const html = `${plainHead(title)}${muted(body)}<div class="dlg-actions"><m3e-button class="btn text" variant="text" size="small" data-act="close">Cancel</m3e-button>
+          <m3e-button class="btn text" variant="text" size="small" data-act="ok">${esc(okLabel)}</m3e-button></div>`;
   return ask((finish) =>
     dialog(html, {
       basic: true,

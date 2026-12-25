@@ -2,7 +2,7 @@
 import * as Dates from '../logic/dates.js';
 import * as Session from '../logic/session.js';
 import * as Tree from '../logic/tree.js';
-import { dots, esc, odds, pathAttr, pathHTML, pct, short, signed } from './html.js';
+import { button, choiceBar, dots, esc, odds, pathAttr, pathHTML, pct, short, signed } from './html.js';
 import { icon } from './icons.js';
 
 const { fmtDur, fmtLeft, fmtWhen } = Dates;
@@ -105,26 +105,27 @@ function suggestion(s, i) {
 }
 
 function estimate(e, i, open) {
-  const chips = [15, 30, 60, 120, 240].map((m) =>
-    draftChip(`chip ${e.estimateMin === m ? 'on' : ''}`, 'set-est', i, fmtDur(m), `data-min="${m}"`),
+  const bar = choiceBar(
+    [15, 30, 60, 120, 240].map((m) => ({
+      label: fmtDur(m),
+      attrs: `data-act="set-est" data-i="${i}" data-min="${m}"`,
+      on: e.estimateMin === m,
+    })),
   );
-  chips.push(draftChip('chip', 'custom-est', i, 'Custom…'));
   const label = e.estimateMin ? fmtDur(e.estimateMin) : e.usualMin ? `usually ~${fmtDur(e.usualMin)}` : 'Add estimate';
   return {
     chip: draftChip(`chip est ${e.estimateMin ? '' : 'dashed'}`, 'toggle-est', i, `${icon('timer')}${label}`),
-    panel: open ? askPanel('Estimate (optional)', chips.join('')) : '',
+    panel: open ? askPanel('Estimate (optional)', bar + draftChip('chip', 'custom-est', i, 'Custom…')) : '',
   };
 }
 
 function deadlineOptions(e, i, session) {
-  const option = (label, attrs) => draftChip('chip', 'set-dl', i, label, attrs);
+  const option = (label, attrs) => ({ label, attrs: `data-act="set-dl" data-i="${i}" ${attrs}` });
+  const none = e.deadline || e.newSessionMin;
   return (
-    option('in 30m', 'data-in="30"') +
-    option('in 1h', 'data-in="60"') +
-    option('in 2h', 'data-in="120"') +
-    option('today', 'data-eod="0"') +
-    option('tomorrow', 'data-eod="1"') +
-    (e.deadline || e.newSessionMin ? option(session ? 'this session' : 'no deadline', 'data-none="1"') : '')
+    choiceBar([option('in 30m', 'data-in="30"'), option('in 1h', 'data-in="60"'), option('in 2h', 'data-in="120"')]) +
+    choiceBar([option('today', 'data-eod="0"'), option('tomorrow', 'data-eod="1"')]) +
+    (none ? draftChip('chip', 'set-dl', i, session ? 'this session' : 'no deadline', 'data-none="1"') : '')
   );
 }
 
@@ -158,9 +159,9 @@ function deadline(e, i, open, state, now) {
       panel: open ? panel : '',
     };
   }
-  const sessions = [60, 120, 240]
-    .map((m) => draftChip('chip on', 'set-session', i, `${fmtDur(m)} session`, `data-min="${m}"`))
-    .join('');
+  const sessions = choiceBar(
+    [60, 120, 240].map((m) => ({ label: fmtDur(m), attrs: `data-act="set-session" data-i="${i}" data-min="${m}"` })),
+  );
   return {
     chip: '',
     panel: `<div class="ask"><div class="ask-h">By when? Pick a deadline…</div><div class="grid-chips">${options}</div>
@@ -238,8 +239,8 @@ function draftCard(e, i, state, ui, now) {
         ${categoryQuestion(e, i)}${est.panel}${dl.panel}
         ${e.steps ? stepList(e.steps) : ''}
         ${betBox(e, i, ui.why[i])}
-        <div class="actions">${draftChip('btn text', 'split-draft', i, e.steps ? 'Edit steps' : 'Split', off(!e.path || !e.end))}
-          ${draftChip('btn filled', 'place', i, take, off(!e.ready))}</div>
+        <div class="actions">${button('text big', `data-act="split-draft" data-i="${i}" ${off(!e.path || !e.end)}`, e.steps ? 'Edit steps' : 'Split')}
+          ${button('filled big', `data-act="place" data-i="${i}" ${off(!e.ready)}`, take)}</div>
       </article>`;
 }
 
@@ -252,7 +253,7 @@ function takeAll(drafts) {
     ? 'Answer the questions above'
     : `Take ${n === drafts.length ? 'all ' : ''}${n} bet${n === 1 ? '' : 's'}`;
   const chance = ready.reduce((p, e) => p * e.bet.p, 1);
-  return `<div class="multi"><button type="button" class="btn filled" data-act="place-all" ${n ? '' : 'disabled'}>${label}</button>
+  return `<div class="multi"><m3e-button class="btn filled big" variant="filled" size="medium" data-act="place-all" ${n ? '' : 'disabled'}>${label}</m3e-button>
         ${n > 1 ? `<small>All ${n} done: ${pct(chance)}</small>` : ''}</div>`;
 }
 
