@@ -14,16 +14,22 @@ export function analyzeLocal(text, state, opts) {
   opts = opts || {};
   const now = opts.now || new Date();
   const res = Parser.parseMany(text, now, state.tree, {
-    ignored: opts.ignored, splitOverrides: opts.splitOverrides, verbs: Parser.verbSet(state.starters),
+    ignored: opts.ignored,
+    splitOverrides: opts.splitOverrides,
+    verbs: Parser.verbSet(state.starters),
   });
   for (const d of res.drafts) {
     d.suggestions = Cat.suggest(d, state, now);
     d.path = null;
     if (d.explicit) {
-      d.catMode = d.explicit.status;              // exists | create | ambiguous
-      if (d.explicit.status === 'exists') { d.path = d.explicit.path; d.catMode = 'explicit'; }
+      d.catMode = d.explicit.status; // exists | create | ambiguous
+      if (d.explicit.status === 'exists') {
+        d.path = d.explicit.path;
+        d.catMode = 'explicit';
+      }
     } else if (Cat.isAuto(d.suggestions)) {
-      d.path = d.suggestions[0].path; d.catMode = 'auto';
+      d.path = d.suggestions[0].path;
+      d.catMode = 'auto';
     } else {
       d.catMode = 'ask';
     }
@@ -40,8 +46,12 @@ export function parseSteps(text, state, now) {
     if (!clean) continue;
     for (const d of Parser.parseMany(clean, now, state.tree, { verbs: Parser.verbSet(state.starters) }).drafts) {
       if (!d.title) continue;
-      out.push({ title: d.title, estimateMin: d.estimateMin || null, end: d.deadline ? d.deadline.getTime() : null,
-        path: d.explicit && d.explicit.status !== 'ambiguous' ? d.explicit.path : null });
+      out.push({
+        title: d.title,
+        estimateMin: d.estimateMin || null,
+        end: d.deadline ? d.deadline.getTime() : null,
+        path: d.explicit && d.explicit.status !== 'ambiguous' ? d.explicit.path : null,
+      });
     }
   }
   return out;
@@ -51,7 +61,12 @@ export function parseSteps(text, state, now) {
 export function parseWhen(text, state, now) {
   const v = String(text || '').trim();
   if (!v) return null;
-  const d = Parser.parseMany('finish it ' + (/^(in|by|at|on|before|until|till|within|today|tonight|tomorrow|tmr)\b/i.test(v) ? '' : 'by ') + v, now, state.tree, {}).drafts[0];
+  const d = Parser.parseMany(
+    'finish it ' + (/^(in|by|at|on|before|until|till|within|today|tonight|tomorrow|tmr)\b/i.test(v) ? '' : 'by ') + v,
+    now,
+    state.tree,
+    {},
+  ).drafts[0];
   return d && d.deadline ? d.deadline.getTime() : null;
 }
 
@@ -59,21 +74,27 @@ export function parseWhen(text, state, now) {
 export function finalize(d, ov, state, now) {
   ov = ov || {};
   const e = Object.assign({}, d);
-  if (ov.path) { e.path = ov.path; e.catMode = 'chosen'; }
+  if (ov.path) {
+    e.path = ov.path;
+    e.catMode = 'chosen';
+  }
   // { in: minutes } stays relative until the bet is taken
   if (ov.deadline !== undefined) {
     const dl = ov.deadline;
     e.deadline = !dl ? null : new Date(dl.in ? now.getTime() + dl.in * MIN : dl);
     e.inherited = false;
   }
-  if (ov.estimateMin) { e.estimateMin = ov.estimateMin; e.estMode = 'chosen'; }
-  else if (e.estMode !== 'explicit') {                    // optional: fall back to your usual time, or to nothing
+  if (ov.estimateMin) {
+    e.estimateMin = ov.estimateMin;
+    e.estMode = 'chosen';
+  } else if (e.estMode !== 'explicit') {
+    // optional: fall back to your usual time, or to nothing
     e.estimateMin = null;
     e.usualMin = e.path ? Tree.shrunk(state.tree, e.path).medianMin : null;
     e.estMode = 'none';
   }
   const live = Session.activeEnd(state, now.getTime());
-  e.newSessionMin = !e.deadline && !live && ov.sessionMin ? ov.sessionMin : null;   // starts when the bet is taken
+  e.newSessionMin = !e.deadline && !live && ov.sessionMin ? ov.sessionMin : null; // starts when the bet is taken
   e.end = e.deadline ? e.deadline.getTime() : live || (e.newSessionMin ? now.getTime() + e.newSessionMin * MIN : null);
   e.missing = [];
   if (!e.path) e.missing.push('category');

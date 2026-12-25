@@ -27,7 +27,9 @@ async function importData(file) {
     setState(next);
     commit();
     toast('Imported.');
-  } catch (err) { toast('Import failed: ' + err.message); }
+  } catch (err) {
+    toast('Import failed: ' + err.message);
+  }
 }
 
 export async function resetData() {

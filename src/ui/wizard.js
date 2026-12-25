@@ -14,10 +14,12 @@ const AREAS = ['Work', 'Studies', 'Home', 'Health', 'Family', 'Money', 'Creative
 export function wizard() {
   const chosen = new Set(state.tree.children.map((c) => c.name));
   const offered = [...chosen];
-  const detail = {};       // area -> { subs, words }, as typed
-  const same = (a) => offered.find((x) => Tree.norm(x) === Tree.norm(a));   // "work" is the "Work" already listed
+  const detail = {}; // area -> { subs, words }, as typed
+  const same = (a) => offered.find((x) => Tree.norm(x) === Tree.norm(a)); // "work" is the "Work" already listed
   const detailOf = (area) => detail[area] || (detail[area] = {});
-  AREAS.forEach((a) => { if (!same(a)) offered.push(a); });
+  AREAS.forEach((a) => {
+    if (!same(a)) offered.push(a);
+  });
 
   const skip = () => {
     state.onboarded = true;
@@ -25,7 +27,8 @@ export function wizard() {
   };
 
   // ---------- step 1: areas ----------
-  const areaChip = (a) => `<button type="button" class="chip ${chosen.has(a) ? 'on' : ''}" data-act="area"` +
+  const areaChip = (a) =>
+    `<button type="button" class="chip ${chosen.has(a) ? 'on' : ''}" data-act="area"` +
     ` data-v="${esc(a)}" aria-pressed="${chosen.has(a)}">${esc(a)}</button>`;
 
   const toggleArea = (b) => {
@@ -40,27 +43,32 @@ export function wizard() {
     for (const [name, ...inside] of byComma(el.dlg.querySelector('input').value).map(splitPath)) {
       if (!name) continue;
       if (!same(name)) offered.push(name);
-      const area = same(name), d = detailOf(area);
+      const area = same(name),
+        d = detailOf(area);
       chosen.add(area);
       if (inside.length) d.subs = byComma(d.subs).concat(inside.join(' / ')).join(', ');
     }
   };
 
-  const askAreas = () => dialog(head('What do you bet on?') +
-    `<div class="muted">Pick the big areas of your life. Two or three is plenty, you can change everything later.</div>
+  const askAreas = () =>
+    dialog(
+      head('What do you bet on?') +
+        `<div class="muted">Pick the big areas of your life. Two or three is plenty, you can change everything later.</div>
         <div class="dlg-body"><div class="grid-chips">${offered.map(areaChip).join('')}</div>
         <form>${field('Add your own', 'name="v" enterkeyhint="done"', '', 'One area, Another area')}</form></div>
         <div class="actions"><button type="button" class="btn text" data-act="close">Skip</button>
-          <button type="button" class="btn filled" data-act="next">Next</button></div>`, {
-    onAct: (act, b) => {
-      if (act === 'area') return toggleArea(b);
-      addTyped();
-      if (act === 'submit') askAreas();
-      else if (chosen.size) askDetails();
-      else toast('Pick at least one area, or skip.');
-    },
-    onDismiss: skip,
-  });
+          <button type="button" class="btn filled" data-act="next">Next</button></div>`,
+      {
+        onAct: (act, b) => {
+          if (act === 'area') return toggleArea(b);
+          addTyped();
+          if (act === 'submit') askAreas();
+          else if (chosen.size) askDetails();
+          else toast('Pick at least one area, or skip.');
+        },
+        onDismiss: skip,
+      },
+    );
 
   // ---------- step 2: what goes inside ----------
   const areaFields = (a) => {
@@ -71,9 +79,10 @@ export function wizard() {
           ${input('Also known as', 'words', 'Short name, Nickname')}</div>`;
   };
 
-  const remember = () => el.dlg.querySelectorAll('[data-area]').forEach((n) => {
-    detailOf(n.dataset.area)[n.dataset.field] = n.value;
-  });
+  const remember = () =>
+    el.dlg.querySelectorAll('[data-area]').forEach((n) => {
+      detailOf(n.dataset.area)[n.dataset.field] = n.value;
+    });
 
   const create = () => {
     for (const area of chosen) {
@@ -86,22 +95,26 @@ export function wizard() {
     closeDialog();
     commit();
     reanalyze();
-    toast('All set. Now tell me what you\'ll get done.');
+    toast("All set. Now tell me what you'll get done.");
     el.input.focus();
   };
 
-  const askDetails = () => dialog(head('What goes inside?') +
-    `<div class="muted">All optional. Commas separate, / goes deeper. “Also known as” is how you refer to it in a sentence.</div>
+  const askDetails = () =>
+    dialog(
+      head('What goes inside?') +
+        `<div class="muted">All optional. Commas separate, / goes deeper. “Also known as” is how you refer to it in a sentence.</div>
         <div class="dlg-body">${[...chosen].map(areaFields).join('')}</div>
         <div class="actions"><button type="button" class="btn text" data-act="back">Back</button>
-          <button type="button" class="btn filled" data-act="finish">Done</button></div>`, {
-    onAct: (act) => {
-      remember();
-      if (act === 'back') askAreas();
-      else if (act === 'finish') create();
-    },
-    onDismiss: skip,
-  });
+          <button type="button" class="btn filled" data-act="finish">Done</button></div>`,
+      {
+        onAct: (act) => {
+          remember();
+          if (act === 'back') askAreas();
+          else if (act === 'finish') create();
+        },
+        onDismiss: skip,
+      },
+    );
 
   askAreas();
 }

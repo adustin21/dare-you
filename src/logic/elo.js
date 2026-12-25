@@ -6,11 +6,12 @@
 import * as Tree from './tree.js';
 
 const MIN = 60000;
-export const PARALLEL_WEIGHT = 0.5;   // overlapping bets share attention, not purely sequential
+export const PARALLEL_WEIGHT = 0.5; // overlapping bets share attention, not purely sequential
 export const FLOOR = 100;
-const STUCK = 75;              // difficulty added each time you replan without having moved forward
-const PROGRESS = 200;          // difficulty removed as reported progress goes from 0 to 1
-const BONUS = 0.25, BONUS_WITHIN = 0.25;
+const STUCK = 75; // difficulty added each time you replan without having moved forward
+const PROGRESS = 200; // difficulty removed as reported progress goes from 0 to 1
+const BONUS = 0.25,
+  BONUS_WITHIN = 0.25;
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 
 export const prob = (rUser, rTask) => 1 / (1 + Math.pow(10, (rTask - rUser) / 400));
@@ -35,7 +36,8 @@ export function workLeft(state, t, sh) {
   sh = sh || Tree.shrunk(state.tree, t.path || []);
   const base = t.base || { progress: 0, min: 0 };
   let all = t.estimateMin ? t.estimateMin * sh.overrun : sh.medianMin;
-  if (base.progress > 0 && base.min >= 5) {           // you've shown your real pace on this very task
+  if (base.progress > 0 && base.min >= 5) {
+    // you've shown your real pace on this very task
     const pace = base.min / base.progress;
     all = all == null ? pace : (all + pace) / 2;
   }
@@ -73,9 +75,31 @@ export function computeBet(state, t, now, others, weight) {
   const w = weight == null ? 1 : weight;
   const k = kFor(state) * w;
   return {
-    p, rTask, rUser, k, weight: w, win: k * (1 - p), lose: k * Math.max(p, 1 - p),
-    basis: { nodePath: sh.nodePath, n: sh.n, winRate: sh.winRate, rating: sh.rating, overrun: sh.overrun, need, usual: !t.estimateMin,
-      tightness, available, raw, load, competing, adj, past, progress, stuck: t.stuck || 0 },
+    p,
+    rTask,
+    rUser,
+    k,
+    weight: w,
+    win: k * (1 - p),
+    lose: k * Math.max(p, 1 - p),
+    basis: {
+      nodePath: sh.nodePath,
+      n: sh.n,
+      winRate: sh.winRate,
+      rating: sh.rating,
+      overrun: sh.overrun,
+      need,
+      usual: !t.estimateMin,
+      tightness,
+      available,
+      raw,
+      load,
+      competing,
+      adj,
+      past,
+      progress,
+      stuck: t.stuck || 0,
+    },
   };
 }
 
@@ -116,11 +140,14 @@ export function resolve(state, task, S, actualMin, now, reason) {
   }
   Tree.record(state.tree, task.path, S, (k / 2) * (S - p), ratio, actualMin);
 
-  if (task.timer) { task.timer.spentMs = spentMin(task, now) * MIN; task.timer.since = null; }
+  if (task.timer) {
+    task.timer.spentMs = spentMin(task, now) * MIN;
+    task.timer.since = null;
+  }
   task.status = S ? 'won' : 'lost';
   task.resolvedAt = now;
   task.actualMin = actualMin;
-  task.eloDelta = delta - (task.paid || 0);   // what the whole bet cost or earned, extensions included
+  task.eloDelta = delta - (task.paid || 0); // what the whole bet cost or earned, extensions included
   task.bonus = bonus;
   task.reason = reason || (S ? 'done' : 'gave up');
   return delta;

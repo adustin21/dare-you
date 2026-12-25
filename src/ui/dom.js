@@ -3,11 +3,21 @@ export const $ = (s) => document.querySelector(s);
 export const $$ = (s) => [...document.querySelectorAll(s)];
 
 export const el = {
-  elo: $('#elo'), spark: $('#spark'), pill: $('#session-pill'),
-  main: $('#main'), side: $('#side-tree'),
+  elo: $('#elo'),
+  spark: $('#spark'),
+  pill: $('#session-pill'),
+  main: $('#main'),
+  side: $('#side-tree'),
   views: { bets: $('#view-bets'), history: $('#view-history'), tree: $('#view-tree') },
-  dock: $('#dock'), sheet: $('#sheet'), input: $('#input'), backdrop: $('#backdrop'), clear: $('#clear'),
-  dlg: $('#dlg'), toast: $('#toast'), update: $('#update'), importFile: $('#import-file'),
+  dock: $('#dock'),
+  sheet: $('#sheet'),
+  input: $('#input'),
+  backdrop: $('#backdrop'),
+  clear: $('#clear'),
+  dlg: $('#dlg'),
+  toast: $('#toast'),
+  update: $('#update'),
+  importFile: $('#import-file'),
 };
 
 /** Touch screens: no automatic focus, and Enter is a new line. */

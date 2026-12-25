@@ -23,11 +23,13 @@ export async function watchForUpdates() {
     const reg = await sw.register('sw.js', { updateViaCache: 'none' });
     const check = () => {
       if (document.visibilityState !== 'visible') return;
-      reg.update().catch(() => {});       // offline: try again next time
+      reg.update().catch(() => {}); // offline: try again next time
       if (sw.controller) sw.controller.postMessage('version?');
     };
     document.addEventListener('visibilitychange', check);
     setInterval(check, 60 * MIN);
     check();
-  } catch { /* no service worker: the app still works, only without updates and offline use */ }
+  } catch {
+    /* no service worker: the app still works, only without updates and offline use */
+  }
 }

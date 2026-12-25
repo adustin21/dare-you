@@ -1,61 +1,71 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-  <meta name="theme-color" content="#fff8f6" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#161312" media="(prefers-color-scheme: dark)">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <title>Dare You</title>
-  <link id="manifest" rel="manifest" href="manifest.json">
-  <script>
-    // Android colours an installed app's system bars from the manifest, which can't follow the theme by itself.
-    if (matchMedia('(prefers-color-scheme: dark)').matches) document.getElementById('manifest').href = 'manifest-dark.json';
-  </script>
-  <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/src/css/tokens.css">
-  <link rel="stylesheet" href="/src/css/style.css">
-</head>
-<body>
-  <header class="top">
-    <div class="elo" title="Your rating">
-      <span class="elo-label">Elo</span>
-      <b id="elo">1200</b>
-      <svg id="spark" width="64" height="20" viewBox="0 0 64 20" aria-hidden="true"></svg>
-    </div>
-    <button id="session-pill" class="btn session" type="button"></button>
-  </header>
-
-  <div id="update" class="update" role="status" hidden></div>
-
-  <main id="main">
-    <section id="view-bets" class="view"></section>
-    <section id="view-history" class="view" hidden></section>
-    <section id="view-tree" class="view" hidden></section>
-    <aside id="side-tree" class="side"></aside>
-  </main>
-
-  <div id="dock" class="dock">
-    <div id="sheet" class="sheet" hidden></div>
-    <form id="composer" class="composer" autocomplete="off">
-      <div class="field">
-        <button id="clear" class="icon-btn" type="button" aria-label="Clear" hidden></button>
-        <div id="backdrop" class="backdrop" aria-hidden="true"></div>
-        <textarea id="input" rows="1" spellcheck="false" autocapitalize="sentences"
-          aria-label="What will you get done?" placeholder="What will you get done, by when?"></textarea>
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"
+    />
+    <meta name="theme-color" content="#fff8f6" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#161312" media="(prefers-color-scheme: dark)" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <title>Dare You</title>
+    <link id="manifest" rel="manifest" href="manifest.json" />
+    <script>
+      // Android colours an installed app's system bars from the manifest, which can't follow the theme by itself.
+      if (matchMedia('(prefers-color-scheme: dark)').matches)
+        document.getElementById('manifest').href = 'manifest-dark.json';
+    </script>
+    <link rel="icon" href="icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/src/css/tokens.css" />
+    <link rel="stylesheet" href="/src/css/style.css" />
+  </head>
+  <body>
+    <header class="top">
+      <div class="elo" title="Your rating">
+        <span class="elo-label">Elo</span>
+        <b id="elo">1200</b>
+        <svg id="spark" width="64" height="20" viewBox="0 0 64 20" aria-hidden="true"></svg>
       </div>
-    </form>
-    <nav class="tabs" aria-label="Main">
-      <button data-tab="bets" class="on" type="button" data-icon="casino">Bets</button>
-      <button data-tab="history" type="button" data-icon="history">History</button>
-      <button data-tab="tree" type="button" data-icon="account_tree">Tree</button>
-    </nav>
-  </div>
+      <button id="session-pill" class="btn session" type="button"></button>
+    </header>
 
-  <dialog id="dlg"></dialog>
-  <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  <input id="import-file" type="file" accept="application/json,.json" hidden>
+    <div id="update" class="update" role="status" hidden></div>
 
-  <script type="module" src="/src/main.js"></script>
-</body>
+    <main id="main">
+      <section id="view-bets" class="view"></section>
+      <section id="view-history" class="view" hidden></section>
+      <section id="view-tree" class="view" hidden></section>
+      <aside id="side-tree" class="side"></aside>
+    </main>
+
+    <div id="dock" class="dock">
+      <div id="sheet" class="sheet" hidden></div>
+      <form id="composer" class="composer" autocomplete="off">
+        <div class="field">
+          <button id="clear" class="icon-btn" type="button" aria-label="Clear" hidden></button>
+          <div id="backdrop" class="backdrop" aria-hidden="true"></div>
+          <textarea
+            id="input"
+            rows="1"
+            spellcheck="false"
+            autocapitalize="sentences"
+            aria-label="What will you get done?"
+            placeholder="What will you get done, by when?"
+          ></textarea>
+        </div>
+      </form>
+      <nav class="tabs" aria-label="Main">
+        <button data-tab="bets" class="on" type="button" data-icon="casino">Bets</button>
+        <button data-tab="history" type="button" data-icon="history">History</button>
+        <button data-tab="tree" type="button" data-icon="account_tree">Tree</button>
+      </nav>
+    </div>
+
+    <dialog id="dlg"></dialog>
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    <input id="import-file" type="file" accept="application/json,.json" hidden />
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
 </html>

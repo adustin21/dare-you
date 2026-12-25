@@ -39,7 +39,7 @@ export function commit() {
 }
 
 export function setTab(tab) {
-  if (tab === 'tree' && matchMedia('(min-width: 1000px)').matches) tab = 'bets';   // the tree is always there at the side
+  if (tab === 'tree' && matchMedia('(min-width: 1000px)').matches) tab = 'bets'; // the tree is always there at the side
   ui.tab = tab;
   for (const b of $$('.tabs button')) {
     const on = b.dataset.tab === tab;

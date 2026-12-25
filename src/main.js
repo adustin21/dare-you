@@ -47,7 +47,8 @@ function onToggle({ target: d }) {
 function drawIcons() {
   el.clear.innerHTML = icon('close');
   for (const b of $$('.tabs button')) {
-    const name = b.dataset.icon, filled = name === 'history' ? name : name + '-fill';
+    const name = b.dataset.icon,
+      filled = name === 'history' ? name : name + '-fill';
     b.insertAdjacentHTML('afterbegin', `<span class="ind">${icon(name)}${icon(filled)}</span>`);
   }
 }

@@ -24,7 +24,8 @@ function lose(t, reason) {
 // ---------- finish ----------
 /** Ask how long it took. Resolves to minutes, null (skipped or unreadable), or undefined when dismissed. */
 async function askActual(t) {
-  const options = [0.5, 1, 1.5, 2].map((f) => Math.max(5, Math.round(t.estimateMin * f / 5) * 5))
+  const options = [0.5, 1, 1.5, 2]
+    .map((f) => Math.max(5, Math.round((t.estimateMin * f) / 5) * 5))
     .filter((v, i, all) => all.indexOf(v) === i)
     .map((v) => ({ label: fmtDur(v), value: v }));
   options.push({ label: 'Custom…', value: 'custom' }, { label: 'Skip', value: 'skip' });
@@ -50,18 +51,30 @@ function winSteps(t, now) {
 async function finish(t) {
   const now = Date.now();
   const open = Tasks.steps(state, t.id).filter((s) => s.status === 'open' && !Tasks.isDue(state, s, now)).length;
-  if (open && !(await askConfirm('Finish everything?', 'All done',
-    `${open} open step${open > 1 ? 's' : ''} of “${t.title}” will count as done too.`))) return;
+  if (
+    open &&
+    !(await askConfirm(
+      'Finish everything?',
+      'All done',
+      `${open} open step${open > 1 ? 's' : ''} of “${t.title}” will count as done too.`,
+    ))
+  )
+    return;
   let actual = Elo.total(t, now);
   if (actual < 1) actual = null;
-  if (actual == null && t.estimateMin) {       // no estimate, no question
+  if (actual == null && t.estimateMin) {
+    // no estimate, no question
     actual = await askActual(t);
     if (actual === undefined) return;
   }
   if (t.status !== 'open') return;
   const extra = winSteps(t, now);
   const delta = Elo.resolve(state, t, 1, actual, now, 'done') + extra;
-  const praise = t.bonus ? 'Good planning: +25%.' : t.bet.p < 0.5 ? `You beat my ${pct(t.bet.p)} bet.` : 'As I expected.';
+  const praise = t.bonus
+    ? 'Good planning: +25%.'
+    : t.bet.p < 0.5
+      ? `You beat my ${pct(t.bet.p)} bet.`
+      : 'As I expected.';
   toast(`${praise} ${signed(delta)} Elo.`);
   commit();
   const parent = Tasks.byId(state, t.parentId);
@@ -73,17 +86,20 @@ async function finish(t) {
 
 // ---------- more time ----------
 const REPLAN = {
-  extend: {       // before the deadline
+  extend: {
+    // before the deadline
     title: 'Extend the deadline',
     cost: (t) => Tasks.extendCost(t),
     why: (cost) => `Moving the deadline now costs ${cost} Elo, half of losing.`,
   },
-  continue: {     // time is up
+  continue: {
+    // time is up
     title: 'Continue this task',
     cost: (t) => Elo.lossOf(t.bet),
     why: (cost) => `This attempt is lost: −${cost} Elo. Then a new bet starts.`,
   },
-  repeat: {       // already lost
+  repeat: {
+    // already lost
     title: 'Try again',
     cost: () => 0,
     why: () => 'A new bet on the same task. Your tracked time carries over.',
@@ -91,8 +107,13 @@ const REPLAN = {
 };
 
 function progressChips(current) {
-  return [0, 0.25, 0.5, 0.75].map((v) => `<button type="button" class="chip ${current === v ? 'on' : ''}"` +
-    ` data-act="prog" data-v="${v}" aria-pressed="${current === v}">${v ? pct(v) : 'Nothing yet'}</button>`).join('');
+  return [0, 0.25, 0.5, 0.75]
+    .map(
+      (v) =>
+        `<button type="button" class="chip ${current === v ? 'on' : ''}"` +
+        ` data-act="prog" data-v="${v}" aria-pressed="${current === v}">${v ? pct(v) : 'Nothing yet'}</button>`,
+    )
+    .join('');
 }
 
 /** Your progress so far, rounded down to one of the chips. */
@@ -104,9 +125,12 @@ function knownProgress(t) {
 
 function replan(t, mode) {
   const { title, cost: costOf, why } = REPLAN[mode];
-  const extending = mode === 'extend', cost = Math.round(costOf(t));
+  const extending = mode === 'extend',
+    cost = Math.round(costOf(t));
   const allowSession = !extending && !!Session.active(state);
-  let prog = knownProgress(t), picked = null, typed = '';
+  let prog = knownProgress(t),
+    picked = null,
+    typed = '';
   const $d = (s) => el.dlg.querySelector(s);
 
   const problem = (end, now) => {
@@ -117,10 +141,14 @@ function replan(t, mode) {
     return '';
   };
   const draw = () => {
-    const now = Date.now(), end = whenEnd(picked, typed, now), bad = problem(end, now);
+    const now = Date.now(),
+      end = whenEnd(picked, typed, now),
+      bad = problem(end, now);
     $d('.rp-prog').innerHTML = progressChips(prog);
     $d('.rp-when').innerHTML = whenChips(typed ? null : picked, allowSession);
-    $d('.rp-odds').innerHTML = bad ? `<div class="betbox pending">${esc(bad)}</div>` : odds(Tasks.replanBet(state, t, prog, end, now));
+    $d('.rp-odds').innerHTML = bad
+      ? `<div class="betbox pending">${esc(bad)}</div>`
+      : odds(Tasks.replanBet(state, t, prog, end, now));
     $d('[data-act=ok]').disabled = !!bad;
   };
 
@@ -131,7 +159,8 @@ function replan(t, mode) {
     Tasks.retry(state, t, prog, end, now, session ? session.id : null);
   };
   const save = () => {
-    const now = Date.now(), end = whenEnd(picked, typed, now);
+    const now = Date.now(),
+      end = whenEnd(picked, typed, now);
     try {
       if (extending) Tasks.extend(state, t, prog, end, now);
       else startAgain(end, now);
@@ -158,38 +187,56 @@ function replan(t, mode) {
     },
     ok: save,
   };
-  dialog(head(title) + `<div class="muted">“${esc(t.title)}”. ${esc(why(cost))}</div>
+  dialog(
+    head(title) +
+      `<div class="muted">“${esc(t.title)}”. ${esc(why(cost))}</div>
       <div class="dlg-body"><div><div class="ask-h">How far did you get?</div><div class="grid-chips rp-prog"></div></div>
         <div><div class="ask-h">New deadline</div><div class="grid-chips rp-when"></div>${whenField()}</div>
         <div class="rp-odds" aria-live="polite"></div></div>
       <div class="actions"><button type="button" class="btn text" data-act="close">Cancel</button>
-        <button type="button" class="btn filled" data-act="ok">${extending ? `Extend for ${cost}` : 'Take the bet'}</button></div>`, {
-    onAct: (act, b) => { if (actions[act]) actions[act](b); },
-    onInput: (ev) => {
-      if (ev.target.id !== 'rp-text') return;
-      typed = ev.target.value.trim();
-      draw();
+        <button type="button" class="btn filled" data-act="ok">${extending ? `Extend for ${cost}` : 'Take the bet'}</button></div>`,
+    {
+      onAct: (act, b) => {
+        if (actions[act]) actions[act](b);
+      },
+      onInput: (ev) => {
+        if (ev.target.id !== 'rp-text') return;
+        typed = ev.target.value.trim();
+        draw();
+      },
     },
-  });
+  );
   draw();
 }
 
 // ---------- steps ----------
 async function editSteps(t) {
-  const start = Date.now(), due = Tasks.isDue(state, t, start), live = t.status === 'open' && !due;
+  const start = Date.now(),
+    due = Tasks.isDue(state, t, start),
+    live = t.status === 'open' && !due;
   const open = Tasks.steps(state, t.id).filter((s) => s.status === 'open');
   const lastEnd = Math.max(0, ...open.map((s) => Session.taskEnd(state, s)));
-  const note = live ? null : (due ? `This attempt is lost: −${lossText(t)} Elo. ` : '') + 'Its steps share one full stake.';
+  const note = live
+    ? null
+    : (due ? `This attempt is lost: −${lossText(t)} Elo. ` : '') + 'Its steps share one full stake.';
   let rows = open.map((s) => ({
-    id: s.id, title: s.title, estimateMin: s.estimateMin,
-    locked: Tasks.timeLocked(s, start), cost: Tasks.removalCost(state, [s], start),
+    id: s.id,
+    title: s.title,
+    estimateMin: s.estimateMin,
+    locked: Tasks.timeLocked(s, start),
+    cost: Tasks.removalCost(state, [s], start),
   }));
-  for (;;) {      // a refused edit opens the editor again, as you left it
+  for (;;) {
+    // a refused edit opens the editor again, as you left it
     const r = await stepEditor(t, {
-      live: live ? () => Session.taskEnd(state, t) : null, rows, note, end: lastEnd > Date.now() ? lastEnd : null,
+      live: live ? () => Session.taskEnd(state, t) : null,
+      rows,
+      note,
+      end: lastEnd > Date.now() ? lastEnd : null,
     });
     if (!r) return;
-    const now = Date.now(), gone = open.filter((s) => !r.rows.some((x) => x.id === s.id));
+    const now = Date.now(),
+      gone = open.filter((s) => !r.rows.some((x) => x.id === s.id));
     const cost = Tasks.removalCost(state, gone, now);
     if (cost && !(await askConfirm('Give up the removed steps?', 'Give up', `This costs ${Math.round(cost)} Elo.`))) {
       rows = r.all;
@@ -256,12 +303,15 @@ async function changeCategory(t) {
 
 async function menu(t) {
   const now = Date.now();
-  const act = await askMenu(t.title, [
-    !Tasks.isDue(state, t, now) && ['extend', 'Extend deadline', `costs ${Math.round(Tasks.extendCost(t))} Elo`],
-    ['recat', 'Change category', Tree.label(t.path)],
-    Tasks.isFree(state, t, now) && ['cancel', 'Cancel bet', 'free in the first 5 minutes'],
-    ['giveup', 'Give up', `costs ${lossText(t)} Elo`],
-  ].filter(Boolean));
+  const act = await askMenu(
+    t.title,
+    [
+      !Tasks.isDue(state, t, now) && ['extend', 'Extend deadline', `costs ${Math.round(Tasks.extendCost(t))} Elo`],
+      ['recat', 'Change category', Tree.label(t.path)],
+      Tasks.isFree(state, t, now) && ['cancel', 'Cancel bet', 'free in the first 5 minutes'],
+      ['giveup', 'Give up', `costs ${lossText(t)} Elo`],
+    ].filter(Boolean),
+  );
   if (act) return onBetAction(act, t.id);
 }
 

@@ -15,7 +15,7 @@ export function fresh() {
     onboarded: false, // category wizard finished or skipped
     user: { elo: 1200, skill: 1200, games: 0, history: [{ t: Date.now(), elo: 1200 }] },
     tree,
-    starters: {},     // verb -> count, learned from confirmed titles
+    starters: {}, // verb -> count, learned from confirmed titles
     tasks: [],
     sessions: [],
     settings: {},

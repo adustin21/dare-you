@@ -7,14 +7,25 @@ import { askText } from './dialogs.js';
 import { field } from './html.js';
 import { state } from './state.js';
 
-const CHOICES = [['in 30m', 'in:30'], ['in 1h', 'in:60'], ['in 2h', 'in:120'],
-  ['today', 'eod:0'], ['tomorrow', 'eod:1'], ['in a week', 'eod:7']];
+const CHOICES = [
+  ['in 30m', 'in:30'],
+  ['in 1h', 'in:60'],
+  ['in 2h', 'in:120'],
+  ['today', 'eod:0'],
+  ['tomorrow', 'eod:1'],
+  ['in a week', 'eod:7'],
+];
 
 /** picked: value of the chosen chip. session: offer the running session too. */
 export function whenChips(picked, session) {
   const choices = session ? CHOICES.concat([['this session', 'session']]) : CHOICES;
-  return choices.map(([label, value]) => `<button type="button" class="chip ${picked === value ? 'on' : ''}"` +
-    ` data-act="when" data-v="${value}" aria-pressed="${picked === value}">${label}</button>`).join('');
+  return choices
+    .map(
+      ([label, value]) =>
+        `<button type="button" class="chip ${picked === value ? 'on' : ''}"` +
+        ` data-act="when" data-v="${value}" aria-pressed="${picked === value}">${label}</button>`,
+    )
+    .join('');
 }
 
 /** Text field for a deadline the chips don't offer. */

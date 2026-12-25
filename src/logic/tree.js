@@ -5,8 +5,8 @@ import { norm } from './phrase.js';
 
 export { norm };
 
-const SHRINK_M = 3;          // pseudo-samples pulling a child toward its parent
-export const ROOT_OVERRUN = 1.3;    // planning-fallacy default
+const SHRINK_M = 3; // pseudo-samples pulling a child toward its parent
+export const ROOT_OVERRUN = 1.3; // planning-fallacy default
 const CAP = 50;
 
 export const key = (path) => (path || []).map((p) => p.toLowerCase()).join('/');
@@ -24,7 +24,8 @@ export function chain(tree, path) {
   for (const seg of path || []) {
     const c = child(cur, seg);
     if (!c) break;
-    out.push(c); cur = c;
+    out.push(c);
+    cur = c;
   }
   return out;
 }
@@ -38,7 +39,10 @@ export function ensurePath(tree, path) {
   let cur = tree;
   for (const seg of path) {
     let c = child(cur, seg);
-    if (!c) { c = Model.node(seg.trim()); cur.children.push(c); }
+    if (!c) {
+      c = Model.node(seg.trim());
+      cur.children.push(c);
+    }
     cur = c;
   }
   return cur;
@@ -47,7 +51,10 @@ export function ensurePath(tree, path) {
 /** Canonical (stored-case) path for a path typed in any case. */
 export function canonical(tree, path) {
   const ch = chain(tree, path);
-  return ch.slice(1).map((n) => n.name).concat((path || []).slice(ch.length - 1));
+  return ch
+    .slice(1)
+    .map((n) => n.name)
+    .concat((path || []).slice(ch.length - 1));
 }
 
 export function allPaths(tree) {
@@ -64,12 +71,15 @@ export function allPaths(tree) {
 
 export function findByName(tree, name) {
   const n = norm(name);
-  return allPaths(tree).filter((x) => norm(x.node.name) === n).map((x) => x.path);
+  return allPaths(tree)
+    .filter((x) => norm(x.node.name) === n)
+    .map((x) => x.path);
 }
 
 export function median(arr) {
   if (!arr || !arr.length) return null;
-  const a = arr.slice().sort((x, y) => x - y), m = a.length >> 1;
+  const a = arr.slice().sort((x, y) => x - y),
+    m = a.length >> 1;
   return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2;
 }
 
@@ -82,8 +92,10 @@ export function shrunk(tree, path) {
   const root = ch[0];
   const rMed = median(root.ratios);
   let rating = root.rating;
-  let overrun = rMed == null ? ROOT_OVERRUN
-    : (root.ratios.length * rMed + SHRINK_M * ROOT_OVERRUN) / (root.ratios.length + SHRINK_M);
+  let overrun =
+    rMed == null
+      ? ROOT_OVERRUN
+      : (root.ratios.length * rMed + SHRINK_M * ROOT_OVERRUN) / (root.ratios.length + SHRINK_M);
   for (const n of ch.slice(1)) {
     rating = (n.n * n.rating + SHRINK_M * rating) / (n.n + SHRINK_M);
     const med = median(n.ratios);
@@ -93,9 +105,13 @@ export function shrunk(tree, path) {
   let medianMin = null;
   for (let i = ch.length - 1; i >= 1 && medianMin == null; i--) medianMin = median(ch[i].durs);
   return {
-    rating, overrun, medianMin,
-    node: leaf, nodePath: ch.slice(1).map((n) => n.name),
-    n: leaf.n, winRate: leaf.n ? leaf.wins / leaf.n : null,
+    rating,
+    overrun,
+    medianMin,
+    node: leaf,
+    nodePath: ch.slice(1).map((n) => n.name),
+    n: leaf.n,
+    winRate: leaf.n ? leaf.wins / leaf.n : null,
   };
 }
 
@@ -105,17 +121,26 @@ export function record(tree, path, S, nodeDelta, ratio, actualMin) {
     n.rating -= nodeDelta;
     n.n += 1;
     n.wins += S;
-    if (ratio != null && isFinite(ratio)) { n.ratios.push(+ratio.toFixed(3)); if (n.ratios.length > CAP) n.ratios.shift(); }
-    if (actualMin != null && S === 1) { n.durs.push(Math.round(actualMin)); if (n.durs.length > CAP) n.durs.shift(); }
+    if (ratio != null && isFinite(ratio)) {
+      n.ratios.push(+ratio.toFixed(3));
+      if (n.ratios.length > CAP) n.ratios.shift();
+    }
+    if (actualMin != null && S === 1) {
+      n.durs.push(Math.round(actualMin));
+      if (n.durs.length > CAP) n.durs.shift();
+    }
   }
 }
 
-function parentOf(tree, path) { return find(tree, path.slice(0, -1)); }
+function parentOf(tree, path) {
+  return find(tree, path.slice(0, -1));
+}
 
 function mergeTags(target, src) {
   target.tags = target.tags || {};
   for (const [t, x] of Object.entries(src.tags || {})) {
-    if (target.tags[t]) target.tags[t].n += x.n; else target.tags[t] = { ...x };
+    if (target.tags[t]) target.tags[t].n += x.n;
+    else target.tags[t] = { ...x };
   }
 }
 
@@ -131,20 +156,23 @@ function mergeInto(target, src) {
   if (src.n) {
     target.rating = target.n ? (target.rating * target.n + src.rating * src.n) / (target.n + src.n) : src.rating;
   }
-  target.n += src.n; target.wins += src.wins;
+  target.n += src.n;
+  target.wins += src.wins;
   target.ratios = target.ratios.concat(src.ratios).slice(-CAP);
   target.durs = target.durs.concat(src.durs).slice(-CAP);
   mergeTags(target, src);
   for (const sc of src.children) {
     const ex = child(target, sc.name);
-    if (ex) mergeInto(ex, sc); else target.children.push(sc);
+    if (ex) mergeInto(ex, sc);
+    else target.children.push(sc);
   }
 }
 
 export const startsWith = (p, pre) => pre.length <= p.length && pre.every((s, i) => norm(s) === norm(p[i]));
 
 /** Where `path` points after the category at `from` went to `to`, in the spelling the tree uses now. */
-export const follow = (tree, path, from, to) => (startsWith(path, from) ? canonical(tree, to.concat(path.slice(from.length))) : path);
+export const follow = (tree, path, from, to) =>
+  startsWith(path, from) ? canonical(tree, to.concat(path.slice(from.length))) : path;
 
 /** Rewrite task paths after moving a subtree. Tag clouds live on the nodes, so they move by themselves. */
 function rekey(state, from, to) {
@@ -157,8 +185,9 @@ function rekey(state, from, to) {
 function respell(state, path, name) {
   const node = find(state.tree, path);
   if (!node) return;
-  const now = new Set(Phrase.tokens(name).map((x) => x.t)), tags = {};
-  for (const { t, label } of Phrase.tokens(node.name)) if (!now.has(t)) tags[t] = { n: 3, label };   // "Side project" -> "Sideproject"
+  const now = new Set(Phrase.tokens(name).map((x) => x.t)),
+    tags = {};
+  for (const { t, label } of Phrase.tokens(node.name)) if (!now.has(t)) tags[t] = { n: 3, label }; // "Side project" -> "Sideproject"
   mergeTags(node, { tags });
   node.name = name;
   for (const t of state.tasks) if (t.path && startsWith(t.path, path)) t.path = canonical(state.tree, t.path);
@@ -188,7 +217,9 @@ export function relocate(state, from, to) {
 
 /** The name as it will be stored. Throws if lookups or typed paths couldn't handle it. */
 export function checkName(name) {
-  const n = String(name || '').trim().replace(/\s+/g, ' ');
+  const n = String(name || '')
+    .trim()
+    .replace(/\s+/g, ' ');
   if (!norm(n)) throw new Error('Use at least one letter or number in the name');
   if (/[/>›]/.test(n)) throw new Error("A name can't contain / or >. Use “Move under…” to change its place");
   return n;
@@ -196,7 +227,7 @@ export function checkName(name) {
 
 /** The other category already living at `to`, if moving `from` there would merge the two. */
 export function clash(state, from, to) {
-  if (to.length > from.length && startsWith(to, from)) return null;   // refused by relocate
+  if (to.length > from.length && startsWith(to, from)) return null; // refused by relocate
   const other = find(state.tree, to);
   return other && other !== find(state.tree, from) ? other : null;
 }
@@ -211,10 +242,11 @@ export function remove(state, path) {
   if (!node) return;
   const parentPath = path.slice(0, -1);
   const parent = parentOf(state.tree, path);
-  parent.children = parent.children.filter((c) => c !== node);   // first, or a child with the same name would merge into it
+  parent.children = parent.children.filter((c) => c !== node); // first, or a child with the same name would merge into it
   for (const c of node.children) {
     const ex = child(parent, c.name);
-    if (ex) mergeInto(ex, c); else parent.children.push(c);
+    if (ex) mergeInto(ex, c);
+    else parent.children.push(c);
   }
   if (parentPath.length) mergeTags(parent, node);
   rekey(state, path, parentPath);

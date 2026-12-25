@@ -24,11 +24,9 @@ export const field = (label, attrs, value, example) =>
   ` placeholder="${esc(example || ' ')}"><span>${esc(label)}</span></label>`;
 
 // ---------- odds and stakes ----------
-export const stakes = (b) =>
-  `win <b class="win">${signed(b.win)}</b> · lose <b class="loss">${signed(-b.lose)}</b>`;
+export const stakes = (b) => `win <b class="win">${signed(b.win)}</b> · lose <b class="loss">${signed(-b.lose)}</b>`;
 
-export const short = (b) =>
-  `${pct(b.p)} · <b class="win">${signed(b.win)}</b>/<b class="loss">${signed(-b.lose)}</b>`;
+export const short = (b) => `${pct(b.p)} · <b class="win">${signed(b.win)}</b>/<b class="loss">${signed(-b.lose)}</b>`;
 
 /** Class for odds above or below even. */
 export const side = (p) => (p < 0.5 ? 'against' : 'for');
@@ -50,8 +48,10 @@ export const taskButton = (act, t, label, cls) =>
 export function sparkline(history) {
   const pts = history.slice(-30).map((h) => h.elo);
   if (pts.length < 2) return '';
-  const min = Math.min(...pts), max = Math.max(...pts), span = max - min || 1;
-  const x = (i) => (i / (pts.length - 1) * 62 + 1).toFixed(1);
-  const y = (v) => (18 - (v - min) / span * 16).toFixed(1);
+  const min = Math.min(...pts),
+    max = Math.max(...pts),
+    span = max - min || 1;
+  const x = (i) => ((i / (pts.length - 1)) * 62 + 1).toFixed(1);
+  const y = (v) => (18 - ((v - min) / span) * 16).toFixed(1);
   return `<path d="${pts.map((v, i) => `${i ? 'L' : 'M'}${x(i)},${y(v)}`).join('')}"/>`;
 }

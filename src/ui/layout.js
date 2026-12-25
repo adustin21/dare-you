@@ -2,7 +2,8 @@
 import { el } from './dom.js';
 
 export function fitDock() {
-  const vv = window.visualViewport, root = document.documentElement;
+  const vv = window.visualViewport,
+    root = document.documentElement;
   if (vv) {
     const offset = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
     el.dock.style.bottom = offset + 'px';

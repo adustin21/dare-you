@@ -3,7 +3,7 @@ import { el } from './dom.js';
 import { esc, field } from './html.js';
 import { icon } from './icons.js';
 
-let onDismissed = null;   // runs when the dialog is closed without choosing (Esc, backdrop, ✕)
+let onDismissed = null; // runs when the dialog is closed without choosing (Esc, backdrop, ✕)
 
 /**
  * onAct(act, element): a [data-act] button was tapped, or act is 'submit' and element is the form.
@@ -59,7 +59,8 @@ export function ask(open) {
   });
 }
 
-export const head = (title) => `<div class="dlg-h"><span>${esc(title)}</span>` +
+export const head = (title) =>
+  `<div class="dlg-h"><span>${esc(title)}</span>` +
   `<button type="button" class="icon-btn" data-act="close" aria-label="Close">${icon('close')}</button></div>`;
 const plainHead = (title) => `<div class="dlg-h">${esc(title)}</div>`;
 const muted = (text) => (text ? `<div class="muted">${esc(text)}</div>` : '');
@@ -68,30 +69,43 @@ const muted = (text) => (text ? `<div class="muted">${esc(text)}</div>` : '');
 export function askChoice(title, options, note) {
   const chip = (o, i) =>
     `<button type="button" class="chip ${o.primary ? 'on' : ''}" data-act="opt" data-i="${i}">${esc(o.label)}</button>`;
-  return ask((finish) => dialog(`${head(title)}${muted(note)}<div class="grid-chips">${options.map(chip).join('')}</div>`, {
-    onAct: (act, b) => { if (act === 'opt') finish(options[+b.dataset.i].value); },
-    onDismiss: () => finish(null),
-  }));
+  return ask((finish) =>
+    dialog(`${head(title)}${muted(note)}<div class="grid-chips">${options.map(chip).join('')}</div>`, {
+      onAct: (act, b) => {
+        if (act === 'opt') finish(options[+b.dataset.i].value);
+      },
+      onDismiss: () => finish(null),
+    }),
+  );
 }
 
 /** items: [value, label, note]. Resolves to a value, or null. */
 export function askMenu(title, items) {
-  const row = ([value, label, note]) => '<div class="prow">' +
+  const row = ([value, label, note]) =>
+    '<div class="prow">' +
     `<button type="button" class="pick" data-act="item" data-v="${value}">${esc(label)}<small>${esc(note)}</small></button></div>`;
-  return ask((finish) => dialog(`${head(title)}<div class="dlg-body menu">${items.map(row).join('')}</div>`, {
-    onAct: (act, b) => { if (act === 'item') finish(b.dataset.v); },
-    onDismiss: () => finish(null),
-  }));
+  return ask((finish) =>
+    dialog(`${head(title)}<div class="dlg-body menu">${items.map(row).join('')}</div>`, {
+      onAct: (act, b) => {
+        if (act === 'item') finish(b.dataset.v);
+      },
+      onDismiss: () => finish(null),
+    }),
+  );
 }
 
 /** Resolves to the trimmed text, or null when it is empty or cancelled. */
 export function askText(title, value, example, label) {
-  const html = plainHead(title) + `<form class="stack">${field(label || 'Name', 'name="v" enterkeyhint="done"', value, example)}
+  const html =
+    plainHead(title) +
+    `<form class="stack">${field(label || 'Name', 'name="v" enterkeyhint="done"', value, example)}
         <div class="dlg-actions"><button type="button" class="btn text" data-act="close">Cancel</button><button class="btn text">OK</button></div></form>`;
   return ask((finish) => {
     dialog(html, {
       basic: true,
-      onAct: (act, form) => { if (act === 'submit') finish(form.v.value.trim() || null); },
+      onAct: (act, form) => {
+        if (act === 'submit') finish(form.v.value.trim() || null);
+      },
       onDismiss: () => finish(null),
     });
     setTimeout(() => {
@@ -106,9 +120,13 @@ export function askText(title, value, example, label) {
 export function askConfirm(title, okLabel, body) {
   const html = `${plainHead(title)}${muted(body)}<div class="dlg-actions"><button type="button" class="btn text" data-act="close">Cancel</button>
           <button type="button" class="btn text" data-act="ok">${esc(okLabel)}</button></div>`;
-  return ask((finish) => dialog(html, {
-    basic: true,
-    onAct: (act) => { if (act === 'ok') finish(true); },
-    onDismiss: () => finish(false),
-  }));
+  return ask((finish) =>
+    dialog(html, {
+      basic: true,
+      onAct: (act) => {
+        if (act === 'ok') finish(true);
+      },
+      onDismiss: () => finish(false),
+    }),
+  );
 }

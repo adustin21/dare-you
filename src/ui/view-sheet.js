@@ -11,9 +11,14 @@ const TOKEN_ICON = { category: 'sell', estimate: 'timer', deadline: 'event', dat
 // ---------- input highlighting ----------
 export function backdrop(text, analysis) {
   if (!analysis) return esc(text) + '\n';
-  const tokens = analysis.tokens.map((t) => ({ s: t.start, e: t.end, cls: 'tk-' + t.type + (t.ignored ? ' ign' : '') }));
+  const tokens = analysis.tokens.map((t) => ({
+    s: t.start,
+    e: t.end,
+    cls: 'tk-' + t.type + (t.ignored ? ' ign' : ''),
+  }));
   const splits = analysis.splits.filter((s) => s.active).map((s) => ({ s: s.at, e: s.end, cls: 'tk-split' }));
-  let out = '', pos = 0;
+  let out = '',
+    pos = 0;
   for (const m of tokens.concat(splits).sort((a, b) => a.s - b.s)) {
     if (m.s < pos) continue;
     out += esc(text.slice(pos, m.s)) + `<mark class="${m.cls}">${esc(text.slice(m.s, m.e))}</mark>`;
@@ -23,23 +28,28 @@ export function backdrop(text, analysis) {
 }
 
 // ---------- what was understood ----------
-const tokenChip = (t) => `<button type="button" class="chip tok ${t.ignored ? 'ign' : ''}" data-act="tok" data-key="${esc(t.key)}"
+const tokenChip = (t) =>
+  `<button type="button" class="chip tok ${t.ignored ? 'ign' : ''}" data-act="tok" data-key="${esc(t.key)}"
         title="${t.ignored ? 'Parse again' : 'Treat as plain text'}">` +
   `${icon(TOKEN_ICON[t.type])}${esc(t.text.trim())}${icon(t.ignored ? 'undo' : 'close')}</button>`;
 
 function splitChip(text, s) {
   const before = text.slice(0, s.at).trim().split(/\s+/).pop() || '';
   const after = text.slice(s.end).trim().split(/\s+/)[0] || '';
-  return `<button type="button" class="chip tok ${s.active ? 'on' : ''}" data-act="split" data-at="${s.at}"
+  return (
+    `<button type="button" class="chip tok ${s.active ? 'on' : ''}" data-act="split" data-at="${s.at}"
         title="${s.active ? 'Join into one task' : 'Split into two tasks'}">` +
-    `${icon(s.active ? 'content_cut' : 'add')}…${esc(before)} ${esc(s.word)} ${esc(after)}…</button>`;
+    `${icon(s.active ? 'content_cut' : 'add')}…${esc(before)} ${esc(s.word)} ${esc(after)}…</button>`
+  );
 }
 
 function recognized(text, analysis) {
   const chips = analysis.tokens.map(tokenChip).concat(analysis.splits.map((s) => splitChip(text, s)));
   if (!chips.length) return '';
-  return '<div class="recog"><div class="recog-h">What I understood. Tap to undo.</div>' +
-    `<div class="chips">${chips.join('')}</div></div>`;
+  return (
+    '<div class="recog"><div class="recog-h">What I understood. Tap to undo.</div>' +
+    `<div class="chips">${chips.join('')}</div></div>`
+  );
 }
 
 // ---------- parts of a draft card ----------
@@ -67,12 +77,15 @@ function categoryQuestion(e, i) {
         <div class="grid-chips">${draftChip('chip on', 'set-cat', i, 'Create it', `data-path="${pathAttr(e.explicit.path)}"`)}
         ${draftChip('chip', 'pick-cat', i, 'Pick another…')}</div></div>`;
   }
-  const ambiguous = e.catMode === 'ambiguous', unknown = e.suggestions.unknown;
+  const ambiguous = e.catMode === 'ambiguous',
+    unknown = e.suggestions.unknown;
   const options = ambiguous
     ? e.explicit.options.map((path) => ({ path, reasons: ['matches #' + e.explicit.path.join('/')] }))
     : e.suggestions;
-  const title = ambiguous ? 'Which one did you mean?'
-    : unknown ? `Where does “${esc(unknown)}” belong?`
+  const title = ambiguous
+    ? 'Which one did you mean?'
+    : unknown
+      ? `Where does “${esc(unknown)}” belong?`
       : 'Where does this belong?';
   return `<div class="ask"><div class="ask-h">${title}</div><div class="sugs">${options.map((s) => suggestion(s, i)).join('')}
       ${draftChip('sug', 'pick-cat', i, `<span>Edit or pick another…</span>${icon('chevron_right')}`)}</div></div>`;
@@ -81,13 +94,20 @@ function categoryQuestion(e, i) {
 function suggestion(s, i) {
   const path = pathHTML(s.path, s.newFrom == null ? s.path.length : s.newFrom);
   const why = esc((s.reasons || []).join(' · '));
-  return draftChip('sug', 'set-cat', i, `
-        <span>${path}<span class="why">${why}</span></span>`, `data-path="${pathAttr(s.path)}"`);
+  return draftChip(
+    'sug',
+    'set-cat',
+    i,
+    `
+        <span>${path}<span class="why">${why}</span></span>`,
+    `data-path="${pathAttr(s.path)}"`,
+  );
 }
 
 function estimate(e, i, open) {
   const chips = [15, 30, 60, 120, 240].map((m) =>
-    draftChip(`chip ${e.estimateMin === m ? 'on' : ''}`, 'set-est', i, fmtDur(m), `data-min="${m}"`));
+    draftChip(`chip ${e.estimateMin === m ? 'on' : ''}`, 'set-est', i, fmtDur(m), `data-min="${m}"`),
+  );
   chips.push(draftChip('chip', 'custom-est', i, 'Custom…'));
   const label = e.estimateMin ? fmtDur(e.estimateMin) : e.usualMin ? `usually ~${fmtDur(e.usualMin)}` : 'Add estimate';
   return {
@@ -98,9 +118,14 @@ function estimate(e, i, open) {
 
 function deadlineOptions(e, i, session) {
   const option = (label, attrs) => draftChip('chip', 'set-dl', i, label, attrs);
-  return option('in 30m', 'data-in="30"') + option('in 1h', 'data-in="60"') + option('in 2h', 'data-in="120"') +
-    option('today', 'data-eod="0"') + option('tomorrow', 'data-eod="1"') +
-    (e.deadline || e.newSessionMin ? option(session ? 'this session' : 'no deadline', 'data-none="1"') : '');
+  return (
+    option('in 30m', 'data-in="30"') +
+    option('in 1h', 'data-in="60"') +
+    option('in 2h', 'data-in="120"') +
+    option('today', 'data-eod="0"') +
+    option('tomorrow', 'data-eod="1"') +
+    (e.deadline || e.newSessionMin ? option(session ? 'this session' : 'no deadline', 'data-none="1"') : '')
+  );
 }
 
 function deadline(e, i, open, state, now) {
@@ -109,11 +134,15 @@ function deadline(e, i, open, state, now) {
   const chip = (label, cls) => draftChip(cls || 'chip dl', 'toggle-dl', i, label);
   const panel = askPanel('Deadline', options);
   if (e.deadline) {
-    const left = e.deadline - now, passed = left <= 0;
+    const left = e.deadline - now,
+      passed = left <= 0;
     const note = (passed ? 'passed' : fmtLeft(left) + ' left') + (e.inherited ? ' · same as previous' : '');
     return {
-      chip: chip(`${icon('event')}${esc(fmtWhen(e.deadline, now))}
-          <small>${note}</small>`, `chip dl ${passed ? 'warn' : ''}`),
+      chip: chip(
+        `${icon('event')}${esc(fmtWhen(e.deadline, now))}
+          <small>${note}</small>`,
+        `chip dl ${passed ? 'warn' : ''}`,
+      ),
       panel: open || passed ? panel : '',
     };
   }
@@ -129,8 +158,9 @@ function deadline(e, i, open, state, now) {
       panel: open ? panel : '',
     };
   }
-  const sessions = [60, 120, 240].map((m) =>
-    draftChip('chip on', 'set-session', i, `${fmtDur(m)} session`, `data-min="${m}"`)).join('');
+  const sessions = [60, 120, 240]
+    .map((m) => draftChip('chip on', 'set-session', i, `${fmtDur(m)} session`, `data-min="${m}"`))
+    .join('');
   return {
     chip: '',
     panel: `<div class="ask"><div class="ask-h">By when? Pick a deadline…</div><div class="grid-chips">${options}</div>
@@ -159,15 +189,19 @@ function whyText(b, estimateMin) {
   const bonus = estimateMin
     ? `Track your time and land within 25% of the estimate: ${signed(b.win * 1.25)} instead of ${signed(b.win)}.`
     : 'Add an estimate and hit it with the timer to win 25% more.';
-  return `<div class="whytext">Based on <b>${esc(Tree.label(x.nodePath))}</b>: ${record}` +
+  return (
+    `<div class="whytext">Based on <b>${esc(Tree.label(x.nodePath))}</b>: ${record}` +
     ` · difficulty ${Math.round(x.rating)} vs your form ${Math.round(b.rUser)}.<br>
       ${timeText(x)} ${past}<br>${warning}
-      ${bonus}</div>`;
+      ${bonus}</div>`
+  );
 }
 
 const NEEDS = {
-  category: 'a category', deadline: 'a deadline or session', future: 'a deadline in the future',
-  steps: 'steps that fit into the task\'s time',
+  category: 'a category',
+  deadline: 'a deadline or session',
+  future: 'a deadline in the future',
+  steps: "steps that fit into the task's time",
 };
 
 function betBox(e, i, whyOpen) {
@@ -176,9 +210,12 @@ function betBox(e, i, whyOpen) {
   }
   const b = e.bet;
   const why = ` · ${draftChip('link', 'why', i, whyOpen ? 'hide' : 'why?')}`;
-  const fix = b.p < 0.5 && !e.steps ? `<div class="fix"><span>Improve the plan:</span>
+  const fix =
+    b.p < 0.5 && !e.steps
+      ? `<div class="fix"><span>Improve the plan:</span>
       ${draftChip('chip', 'toggle-dl', i, 'Later deadline')}
-      ${draftChip('chip', 'split-draft', i, 'Split into steps')}</div>` : '';
+      ${draftChip('chip', 'split-draft', i, 'Split into steps')}</div>`
+      : '';
   return odds(b, why, (whyOpen ? whyText(b, e.estimateMin) : '') + fix);
 }
 
@@ -209,8 +246,10 @@ function draftCard(e, i, state, ui, now) {
 /** One button for all the drafts that are ready. */
 function takeAll(drafts) {
   if (drafts.length < 2) return '';
-  const ready = drafts.filter((e) => e.ready), n = ready.length;
-  const label = !n ? 'Answer the questions above'
+  const ready = drafts.filter((e) => e.ready),
+    n = ready.length;
+  const label = !n
+    ? 'Answer the questions above'
     : `Take ${n === drafts.length ? 'all ' : ''}${n} bet${n === 1 ? '' : 's'}`;
   const chance = ready.reduce((p, e) => p * e.bet.p, 1);
   return `<div class="multi"><button type="button" class="btn filled" data-act="place-all" ${n ? '' : 'disabled'}>${label}</button>
@@ -219,8 +258,9 @@ function takeAll(drafts) {
 
 export function sheet(state, ui, now) {
   if (!ui.analysis) return '';
-  const cards = ui.eff.map((e, i) => ({ e, i }))
-    .sort((x, y) => (x.e.ready - y.e.ready) || (x.i - y.i))     // open questions first
+  const cards = ui.eff
+    .map((e, i) => ({ e, i }))
+    .sort((x, y) => x.e.ready - y.e.ready || x.i - y.i) // open questions first
     .map(({ e, i }) => draftCard(e, i, state, ui, now));
   return recognized(ui.text, ui.analysis) + cards.join('') + takeAll(ui.eff);
 }

@@ -17,16 +17,19 @@ import { stepEditor } from './step-editor.js';
 import { backdrop, sheet } from './view-sheet.js';
 
 // ---------- read the text ----------
-const PER_DRAFT = ['ov', 'estOpen', 'dlOpen', 'why'];   // maps in ui that are keyed by draft index
+const PER_DRAFT = ['ov', 'estOpen', 'dlOpen', 'why']; // maps in ui that are keyed by draft index
 
 /** What identifies a draft while the user keeps typing: where it starts, and its first word. */
 const signature = (d) => d.start + '|' + (d.raw.trim().split(/\s+/)[0] || '').toLowerCase();
 
 /** keepChoices: false when the caller has already moved the choices to the new drafts. */
 export async function reanalyze(keepChoices = true) {
-  const seq = ++ui.seq, text = ui.text;
+  const seq = ++ui.seq,
+    text = ui.text;
   const before = keepChoices && ui.analysis ? ui.analysis.drafts.map(signature) : null;
-  const res = text.trim() ? await Analyze.analyze(text, state, { ignored: ui.ignored, splitOverrides: ui.splits }) : null;
+  const res = text.trim()
+    ? await Analyze.analyze(text, state, { ignored: ui.ignored, splitOverrides: ui.splits })
+    : null;
   if (seq !== ui.seq) return; // a newer keystroke won
   if (before) moveChoices(before, res ? res.drafts : []);
   ui.analysis = res;
@@ -50,7 +53,8 @@ const draftParent = (e) => ({ title: e.title, path: e.path, estimateMin: e.estim
 const asLoad = (e) => ({ title: e.title, path: e.path, estimateMin: e.estimateMin, end: e.end });
 
 function computeCards() {
-  const date = new Date(), now = date.getTime();
+  const date = new Date(),
+    now = date.getTime();
   ui.eff = ui.analysis ? ui.analysis.drafts.map((d, i) => Analyze.finalize(d, ui.ov[i], state, date)) : [];
   const open = Tasks.others(state, now);
   ui.eff.forEach((e, i) => {
@@ -59,7 +63,8 @@ function computeCards() {
     // parallel: the other ready drafts in this batch compete for the same time
     const batch = ui.eff.filter((x, j) => j !== i && x.ready).map(asLoad);
     e.bet = Elo.computeBet(state, asLoad(e), now, open.concat(batch));
-    const rows = (ui.ov[i] || {}).steps || [], parent = draftParent(e);
+    const rows = (ui.ov[i] || {}).steps || [],
+      parent = draftParent(e);
     e.steps = rows.length ? Tasks.plan(state, parent, rows, now, e.end).rows : null;
     if (e.steps && Tasks.budget(state, parent, rows, now, e.end).over) {
       e.ready = false;
@@ -72,7 +77,7 @@ export function renderComposer() {
   el.backdrop.innerHTML = backdrop(ui.text, ui.analysis);
   el.backdrop.scrollTop = el.input.scrollTop;
   el.clear.hidden = !ui.text;
-  autogrow();   // the clear button narrows the field, so measure after toggling it
+  autogrow(); // the clear button narrows the field, so measure after toggling it
   const html = sheet(state, ui, new Date());
   el.sheet.hidden = !html;
   if (html) {
@@ -112,11 +117,12 @@ export function draftsFollow(from, to) {
 
 // ---------- place bets ----------
 /** Tidy the words left over between tasks after some were cut out. */
-const cleanJoins = (text) => text
-  .replace(/(?:[\s,;]*\b(?:and then|and|also|plus)\b[\s,;]*){2,}/gi, ' and ')
-  .replace(/^[\s,;.]*(?:\b(?:and then|and|also|plus)\b)?[\s,;.]*/i, '')
-  .replace(/[\s,;]*(?:\b(?:and then|and|also|plus)\b)?[\s,;]*$/i, '')
-  .replace(/\n{2,}/g, '\n');
+const cleanJoins = (text) =>
+  text
+    .replace(/(?:[\s,;]*\b(?:and then|and|also|plus)\b[\s,;]*){2,}/gi, ' and ')
+    .replace(/^[\s,;.]*(?:\b(?:and then|and|also|plus)\b)?[\s,;.]*/i, '')
+    .replace(/[\s,;]*(?:\b(?:and then|and|also|plus)\b)?[\s,;]*$/i, '')
+    .replace(/\n{2,}/g, '\n');
 
 /** Remove placed/dismissed drafts from the input, keeping the others' choices. */
 function removeDrafts(indices) {
@@ -124,9 +130,12 @@ function removeDrafts(indices) {
   const keep = drafts.map((_, i) => i).filter((i) => !indices.includes(i));
   if (!keep.length) return setText('');
   let text = ui.text;
-  for (const i of indices.slice().sort((a, b) => b - a)) text = text.slice(0, drafts[i].start) + text.slice(drafts[i].end);
+  for (const i of indices.slice().sort((a, b) => b - a))
+    text = text.slice(0, drafts[i].start) + text.slice(drafts[i].end);
   const choices = {};
-  keep.forEach((oldI, newI) => { if (ui.ov[oldI]) choices[newI] = ui.ov[oldI]; });
+  keep.forEach((oldI, newI) => {
+    if (ui.ov[oldI]) choices[newI] = ui.ov[oldI];
+  });
   setText(cleanJoins(text));
   ui.ov = choices;
   reanalyze(false);
@@ -139,21 +148,38 @@ function placeOne(i, now) {
   Tree.ensurePath(state.tree, path);
   const learned = Cat.learn(state, e.title, path);
   const session = e.deadline ? null : Session.active(state, now) || Session.start(state, e.newSessionMin, now);
-  const task = Tasks.create(state, {
-    raw: e.raw.trim(), title: e.title, path, estimateMin: e.estimateMin || null,
-    deadline: e.deadline ? e.deadline.getTime() : null, sessionId: session ? session.id : null,
-    learned: Cat.receipt(learned), bet: e.bet,
-  }, now);
+  const task = Tasks.create(
+    state,
+    {
+      raw: e.raw.trim(),
+      title: e.title,
+      path,
+      estimateMin: e.estimateMin || null,
+      deadline: e.deadline ? e.deadline.getTime() : null,
+      sessionId: session ? session.id : null,
+      learned: Cat.receipt(learned),
+      bet: e.bet,
+    },
+    now,
+  );
   if (e.steps) Tasks.split(state, task, ui.ov[i].steps, now);
   return { e, learned };
 }
 
 function placedMessage(placed) {
-  const msg = placed.length === 1
-    ? `Bet placed: ${pct(placed[0].e.bet.p)} on "${placed[0].e.title}".`
-    : `${placed.length} bets placed.`;
-  const learned = placed.flatMap((x) => x.learned.filter((r) => r.fresh).reverse().slice(0, 2))
-    .slice(0, 2).map((r) => `“${r.label}” → ${r.name}`);
+  const msg =
+    placed.length === 1
+      ? `Bet placed: ${pct(placed[0].e.bet.p)} on "${placed[0].e.title}".`
+      : `${placed.length} bets placed.`;
+  const learned = placed
+    .flatMap((x) =>
+      x.learned
+        .filter((r) => r.fresh)
+        .reverse()
+        .slice(0, 2),
+    )
+    .slice(0, 2)
+    .map((r) => `“${r.label}” → ${r.name}`);
   return msg + (learned.length ? ` Learned ${learned.join(', ')}.` : '');
 }
 
@@ -219,7 +245,9 @@ const sheetActions = {
     ui.estOpen[i] = !ui.estOpen[i];
     renderComposer();
   },
-  'set-est'(i, b) { setEstimate(i, +b.dataset.min); },
+  'set-est'(i, b) {
+    setEstimate(i, +b.dataset.min);
+  },
   async 'custom-est'(i) {
     const min = await askDuration('How long will it take?', '40m, 1.5h, 90');
     if (min) setEstimate(i, min);
@@ -233,7 +261,8 @@ const sheetActions = {
     ui.dlOpen[i] = false;
     refreshCards();
   },
-  'set-session'(_, b) {     // one session for every card that has no deadline yet
+  'set-session'(_, b) {
+    // one session for every card that has no deadline yet
     ui.eff.forEach((e, i) => {
       if (e.deadline) return;
       choices(i).sessionMin = +b.dataset.min;
@@ -251,9 +280,15 @@ const sheetActions = {
     ui.why[i] = !ui.why[i];
     renderComposer();
   },
-  place(i) { place([i]); },
-  'place-all'() { place(readyDrafts()); },
-  dismiss(i) { removeDrafts([i]); },
+  place(i) {
+    place([i]);
+  },
+  'place-all'() {
+    place(readyDrafts());
+  },
+  dismiss(i) {
+    removeDrafts([i]);
+  },
 };
 
 // ---------- events ----------
@@ -266,7 +301,9 @@ export function watchComposer() {
     clearTimeout(debounce);
     debounce = setTimeout(reanalyze, 120);
   });
-  el.input.addEventListener('scroll', () => { el.backdrop.scrollTop = el.input.scrollTop; });
+  el.input.addEventListener('scroll', () => {
+    el.backdrop.scrollTop = el.input.scrollTop;
+  });
   el.input.addEventListener('keydown', async (ev) => {
     if (ev.key === 'Escape') setText('');
     // Desktop: Enter takes every ready bet, Shift+Enter adds a line. Phones: Enter is a newline.

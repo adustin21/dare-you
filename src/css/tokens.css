@@ -44,7 +44,7 @@
   --md-sys-color-info-container: #dae2ff;
   --md-sys-color-on-info-container: #294481;
 
-  --md-ref-typeface: Roboto, system-ui, -apple-system, "Segoe UI", "Noto Sans", sans-serif;
+  --md-ref-typeface: Roboto, system-ui, -apple-system, 'Segoe UI', 'Noto Sans', sans-serif;
   --md-sys-typescale-headline-large: 400 32px/40px var(--md-ref-typeface);
   --md-sys-typescale-headline-large-tracking: 0px;
   --md-sys-typescale-headline-small: 400 24px/32px var(--md-ref-typeface);
@@ -66,16 +66,22 @@
   --md-sys-typescale-label-medium: 500 12px/16px var(--md-ref-typeface);
   --md-sys-typescale-label-medium-tracking: 0.5px;
 
-  --md-sys-shape-extra-small: 4px; --md-sys-shape-small: 8px; --md-sys-shape-medium: 12px;
-  --md-sys-shape-large: 16px; --md-sys-shape-extra-large: 28px; --md-sys-shape-full: 999px;
+  --md-sys-shape-extra-small: 4px;
+  --md-sys-shape-small: 8px;
+  --md-sys-shape-medium: 12px;
+  --md-sys-shape-large: 16px;
+  --md-sys-shape-extra-large: 28px;
+  --md-sys-shape-full: 999px;
 
-  --md-sys-elevation-1: 0 1px 2px rgb(0 0 0 / .3), 0 1px 3px 1px rgb(0 0 0 / .15);
-  --md-sys-elevation-3: 0 1px 3px rgb(0 0 0 / .3), 0 4px 8px 3px rgb(0 0 0 / .15);
+  --md-sys-elevation-1: 0 1px 2px rgb(0 0 0 / 0.3), 0 1px 3px 1px rgb(0 0 0 / 0.15);
+  --md-sys-elevation-3: 0 1px 3px rgb(0 0 0 / 0.3), 0 4px 8px 3px rgb(0 0 0 / 0.15);
 
-  --md-sys-state-hover: .08; --md-sys-state-focus: .1; --md-sys-state-pressed: .1;
+  --md-sys-state-hover: 0.08;
+  --md-sys-state-focus: 0.1;
+  --md-sys-state-pressed: 0.1;
 
-  --md-sys-motion-standard: 200ms cubic-bezier(.2, 0, 0, 1);
-  --md-sys-motion-enter: 350ms cubic-bezier(.05, .7, .1, 1);
+  --md-sys-motion-standard: 200ms cubic-bezier(0.2, 0, 0, 1);
+  --md-sys-motion-enter: 350ms cubic-bezier(0.05, 0.7, 0.1, 1);
 }
 @media (prefers-color-scheme: dark) {
   :root {
