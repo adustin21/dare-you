@@ -6,6 +6,7 @@
  * Every recognizer masks the span it consumed so later ones never see it again.
  * Token positions are absolute (into the full input) to drive highlighting.
  */
+import * as Abstain from './abstain.js';
 import * as Vocab from './vocab.js';
 import * as Dates from './dates.js';
 import * as Phrase from './phrase.js';
@@ -231,6 +232,47 @@ const TIME_PATTERNS = [
   ],
 ];
 
+// ---------- abstain bets ----------
+// Only at the start of a sentence. "Don't forget to...", "stop by..." and "stop the ..." are things to do.
+const ABSTAIN = [
+  [
+    /^\s*(?:i\s+)?(?:won['’]?t|will\s+not|do\s+not|don['’]?t|(?:am\s+)?not\s+going\s+to|i['’]?m\s+not\s+going\s+to|i['’]ll\s+not)\s+(?!forget|miss|be\s+late)(?=\S)/i,
+    () => ({ lead: "Don't", noAbsorb: true }),
+  ],
+  [/^\s*(?:no|without)\s+(?=\S)/i, () => ({ lead: 'No', noAbsorb: true })],
+  [/^\s*(?:i['’]?ll\s+|i\s+will\s+)?avoid\s+(?=\S)/i, () => ({ lead: 'Avoid', noAbsorb: true })],
+  [/^\s*(?:i['’]?ll\s+|i\s+will\s+)?stay\s+off\s+(?=\S)/i, () => ({ lead: 'Stay off', noAbsorb: true })],
+  [/^\s*(?:i['’]?ll\s+|i\s+will\s+)?stop\s+(?=\p{L}{2,}ing\b)/iu, () => ({ lead: 'Stop', noAbsorb: true })],
+];
+const DAYS = [
+  [
+    /\b(?:for\s+)?(?:the\s+next\s+)?(\d+|an?|one|two|three|a\s+couple\s+of)\s+(days?|weeks?)\b/i,
+    (m) => {
+      const words = { a: 1, an: 1, one: 1, two: 2, three: 3 };
+      const n = /couple/i.test(m[1]) ? 2 : words[m[1].toLowerCase()] || +m[1];
+      return n ? { min: n * (/week/i.test(m[2]) ? 7 : 1) * 1440, noAbsorb: true } : null;
+    },
+  ],
+];
+const UNTIL = /^(?:until|till|til|by|before)\b/i;
+
+/** Title and period of an abstain bet. "Tomorrow" is that whole day; "until tomorrow" starts now. */
+function finishAbstain(d, ctx, { lead }, { date, time }, now) {
+  if (d.estimateMin != null && !d.deadline) d.deadline = new Date(now.getTime() + d.estimateMin * MIN);
+  d.estimateMin = null;
+  let from = null;
+  if (date && !time) {
+    if (/tonight|evening/i.test(date.text)) d.deadline = Dates.at(date.value.date, 23, 59);
+    const day = Dates.sod(date.value.date);
+    if (day > now && !UNTIL.test(date.text.trim())) from = day;
+  }
+  d.hasTime = !!d.deadline;
+  const rest = cleanTitle(ctx.m, new Set()),
+    typed = ctx.src.includes(rest) ? rest : rest.charAt(0).toLowerCase() + rest.slice(1);
+  d.title = rest && `${lead} ${typed}`;
+  d.abstain = { from, habit: Abstain.habit(rest) };
+}
+
 // ---------- title cleanup ----------
 function baseVerb(w, verbs) {
   const lw = w.toLowerCase();
@@ -287,6 +329,8 @@ export function parseClause(src, off, now, tree, opts) {
   ]);
   if (cat) d.explicit = resolveCategory(cat.value.segs, tree);
 
+  const abstain = scan(ctx, 'abstain', ABSTAIN);
+
   // 2. explicit estimate: "~2h", "for 45 min", "takes 1h"
   const est = scan(ctx, 'estimate', [
     [
@@ -298,6 +342,9 @@ export function parseClause(src, off, now, tree, opts) {
     ],
   ]);
   if (est) d.estimateMin = est.value.min;
+  const days =
+    abstain && !est && !/\bin\s+(?:\d+|an?|one|two|three)\s+(?:day|week)/i.test(ctx.m) && scan(ctx, 'estimate', DAYS);
+  if (days) d.estimateMin = days.value.min;
 
   // 3. deadline: relative datetime first ("in 25 minutes"), else date + time
   const rel = scan(ctx, 'deadline', [
@@ -346,7 +393,8 @@ export function parseClause(src, off, now, tree, opts) {
   }
 
   // 5. title = whatever is left
-  d.title = cleanTitle(ctx.m, verbs);
+  if (abstain) finishAbstain(d, ctx, abstain.value, { date, time }, now);
+  else d.title = cleanTitle(ctx.m, verbs);
   d.tokens.sort((a, b) => a.start - b.start);
   return d;
 }

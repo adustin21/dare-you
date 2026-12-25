@@ -3,11 +3,13 @@
  * user.elo   the visible score. Losing a bet I warned you about costs more than plain Elo would charge.
  * user.skill hidden, plain Elo. Only this one sets the odds, so punishing bad plans never distorts them.
  */
+import { adjust, kFor, lossOf, offer, winOf } from './stakes.js';
 import * as Tree from './tree.js';
+
+export { FLOOR, adjust, kFor, lossOf, winOf } from './stakes.js';
 
 const MIN = 60000;
 export const PARALLEL_WEIGHT = 0.5; // overlapping bets share attention, not purely sequential
-export const FLOOR = 100;
 const STUCK = 75; // difficulty added each time you replan without having moved forward
 const PROGRESS = 200; // difficulty removed as reported progress goes from 0 to 1
 const BONUS = 0.25,
@@ -15,13 +17,8 @@ const BONUS = 0.25,
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 
 export const prob = (rUser, rTask) => 1 / (1 + Math.pow(10, (rTask - rUser) / 400));
-/** Big swings while I'm still finding your level: 80 at first, 57 after 5 bets, 31 after 20, settling at 24. */
-export const kFor = (state) => 24 + 56 * Math.pow(0.9, state.user.games);
 /** 0 at half the window, +200 at the full window (~24% for an even match), saturating at +500. */
 export const tightAdj = (tightness) => clamp(200 * Math.log2(Math.max(tightness, 1e-6) / 0.5), -200, 500);
-
-export const winOf = (bet) => (bet.win != null ? bet.win : bet.k * (1 - bet.p));
-export const lossOf = (bet) => (bet.lose != null ? bet.lose : bet.k * Math.max(bet.p, 1 - bet.p));
 
 export function spentMin(task, now) {
   if (!task.timer) return 0;
@@ -78,10 +75,8 @@ export function computeBet(state, t, now, others, weight) {
     p,
     rTask,
     rUser,
-    k,
     weight: w,
-    win: k * (1 - p),
-    lose: k * Math.max(p, 1 - p),
+    ...offer(k, p),
     basis: {
       nodePath: sh.nodePath,
       n: sh.n,
@@ -110,13 +105,10 @@ export function verdict(p) {
   return `${pct}%. Fine, I'd back you.`;
 }
 
-/** Change the visible rating, respecting the floor. Returns the change that was really applied. */
-export function adjust(state, delta, now) {
-  const before = state.user.elo;
-  state.user.elo = Math.max(Math.min(FLOOR, before), before + delta);
-  state.user.history.push({ t: now, elo: state.user.elo });
-  if (state.user.history.length > 500) state.user.history.shift();
-  return state.user.elo - before;
+/** The hidden side of a settled bet: only this moves the odds. */
+export function learn(state, { p, k, weight }, S) {
+  state.user.skill += k * (S - p);
+  state.user.games += weight == null ? 1 : weight;
 }
 
 /** Did the tracked time land close to the estimate? Self-reported times don't count. */
@@ -130,8 +122,7 @@ export function resolve(state, task, S, actualMin, now, reason) {
   const { p, k } = task.bet;
   const bonus = S === 1 && goodPlan(task, now);
   const delta = adjust(state, S ? winOf(task.bet) * (bonus ? 1 + BONUS : 1) : -lossOf(task.bet), now);
-  state.user.skill += k * (S - p);
-  state.user.games += task.bet.weight == null ? 1 : task.bet.weight;
+  learn(state, task.bet, S);
 
   let ratio = null;
   if (actualMin != null && task.estimateMin) {

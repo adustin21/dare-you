@@ -19,6 +19,10 @@ export function analyzeLocal(text, state, opts) {
     verbs: Parser.verbSet(state.starters),
   });
   for (const d of res.drafts) {
+    if (d.abstain) {
+      Object.assign(d, { suggestions: [], path: null, catMode: 'none', estMode: null });
+      continue;
+    }
     d.suggestions = Cat.suggest(d, state, now);
     d.path = null;
     if (d.explicit) {
@@ -70,6 +74,15 @@ export function parseWhen(text, state, now) {
   return d && d.deadline ? d.deadline.getTime() : null;
 }
 
+/** Abstain bets only need a period: no category, no estimate, no session. */
+function finalizeAbstain(e, now) {
+  e.end = e.deadline ? e.deadline.getTime() : null;
+  e.start = Math.max(now.getTime(), e.abstain.from ? e.abstain.from.getTime() : 0);
+  e.missing = !e.end ? ['period'] : e.end <= e.start ? ['future'] : [];
+  e.ready = !e.missing.length;
+  return e;
+}
+
 /** Apply the user's per-card choices and work out what is still missing. */
 export function finalize(d, ov, state, now) {
   ov = ov || {};
@@ -83,7 +96,9 @@ export function finalize(d, ov, state, now) {
     const dl = ov.deadline;
     e.deadline = !dl ? null : new Date(dl.in ? now.getTime() + dl.in * MIN : dl);
     e.inherited = false;
+    if (e.abstain) e.abstain = { ...e.abstain, from: null };
   }
+  if (e.abstain) return finalizeAbstain(e, now);
   if (ov.estimateMin) {
     e.estimateMin = ov.estimateMin;
     e.estMode = 'chosen';

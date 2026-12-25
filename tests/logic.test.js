@@ -277,7 +277,7 @@ test('upgrade from v1 keeps used categories and drops untouched starters', () =>
   expect(tagsOf(s, 'Work/Coding')).toEqual(['bug']);
   expect(s.user.elo).toEqual(1234);
   expect(s.onboarded).toEqual(true);
-  expect(s.version).toEqual(3);
+  expect(s.version).toEqual(4);
   expect(s.user.skill).toEqual(1234);
 });
 test('type-ahead', () => {
@@ -839,7 +839,7 @@ test('upgrade from v2 keeps the stakes of open bets', () => {
     },
   ];
   const u = Store.importJSON(JSON.stringify(s));
-  expect([u.version, u.user.elo, u.user.skill]).toEqual([3, 1150, 1150]);
+  expect([u.version, u.user.elo, u.user.skill]).toEqual([4, 1150, 1150]);
   near(Elo.lossOf(u.tasks[0].bet), 8);
   near(Elo.resolve(u, u.tasks[0], 0, null, t0), -8);
 });

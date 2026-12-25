@@ -11,12 +11,14 @@ export function fresh() {
   const tree = node('All');
   tree.id = 'root';
   const s = {
-    version: 3,
+    version: 4,
     onboarded: false, // category wizard finished or skipped
     user: { elo: 1200, skill: 1200, games: 0, history: [{ t: Date.now(), elo: 1200 }] },
     tree,
     starters: {}, // verb -> count, learned from confirmed titles
     tasks: [],
+    sparks: [], // short bets on starting, see sparks.js
+    abstains: [], // bets on not doing something, see abstain.js
     sessions: [],
     settings: {},
   };
