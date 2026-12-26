@@ -2,6 +2,7 @@
 import * as Dates from '../logic/dates.js';
 import * as Session from '../logic/session.js';
 import * as Stakes from '../logic/stakes.js';
+import * as Tasks from '../logic/tasks.js';
 import * as Tree from '../logic/tree.js';
 import { button, chance, choiceBar, coins, dots, esc, odds, pathAttr, pathHTML, pct, short, signed } from './html.js';
 import { coinStack } from './graphics.js';
@@ -194,6 +195,7 @@ const stakeChip = (e, i) =>
 // ---------- my bet on a draft ----------
 function timeText(x) {
   if (x.need == null) return "I don't know how long this takes, so time isn't part of my odds.";
+  if (x.capped) return "You gave no estimate, so I don't hold the deadline against you.";
   const pace = x.usual ? 'Going by your usual time' : `You usually take ×${x.overrun.toFixed(2)} your estimate`;
   const load = x.load ? `, minus ${fmtDur(x.load)} for ${x.competing.map(esc).join(', ')} running in parallel` : '';
   return `${pace}, about ${fmtDur(x.need)} of work is left and you have ${fmtDur(x.available)}
@@ -201,7 +203,7 @@ function timeText(x) {
         Time pressure ${x.adj >= 0 ? '+' : ''}${Math.round(x.adj)}.`;
 }
 
-function whyText(b, estimateMin) {
+function whyText(b, { estimateMin, habit }) {
   const x = b.basis;
   const record = x.n ? `${x.n} past bets, ${pct(x.winRate)} won` : 'no history yet, so I use its parent';
   const past = [
@@ -217,7 +219,7 @@ function whyText(b, estimateMin) {
     `<div class="whytext">Based on <b>${esc(Tree.label(x.nodePath))}</b>: ${record}` +
     ` · difficulty ${Math.round(x.rating)} vs your form ${Math.round(b.rUser)}.<br>
       ${timeText(x)} ${past}<br>${warning}
-      ${bonus}</div>`
+      ${bonus}${habit ? '<br>You bet on this often, so the stakes are smaller.' : ''}</div>`
   );
 }
 
@@ -238,13 +240,15 @@ function betBox(e, i, whyOpen) {
   }
   const b = e.bet;
   const why = ` · ${draftChip('link', 'why', i, whyOpen ? 'hide' : 'why?')}`;
+  const unlikely = b.p < 0.5,
+    long = (e.estimateMin || e.usualMin || 0) > Tasks.LONG_MIN;
   const fix =
-    b.p < 0.5 && !e.steps
-      ? `<div class="fix"><span>Improve the plan:</span>
-      ${draftChip('chip', 'toggle-dl', i, 'Later deadline')}
+    (unlikely || long) && !e.steps
+      ? `<div class="fix"><span>${long ? 'That is long. Try steps of 30 to 60 minutes:' : 'Improve the plan:'}</span>
+      ${unlikely ? draftChip('chip', 'toggle-dl', i, 'Later deadline') : ''}
       ${draftChip('chip', 'split-draft', i, 'Split into steps')}</div>`
       : '';
-  return odds(b, why, (whyOpen ? whyText(b, e.estimateMin) : '') + fix);
+  return odds(b, why, (whyOpen ? whyText(b, e) : '') + fix);
 }
 
 /** Steps with their odds, before they are placed. */

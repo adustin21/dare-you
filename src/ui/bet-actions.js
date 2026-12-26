@@ -3,6 +3,7 @@ import * as Cat from '../logic/categorizer.js';
 import { fmtDur, fmtWhen } from '../logic/dates.js';
 import * as Elo from '../logic/elo.js';
 import * as Session from '../logic/session.js';
+import * as Stakes from '../logic/stakes.js';
 import * as Tasks from '../logic/tasks.js';
 import * as Tree from '../logic/tree.js';
 import { pickCategory } from './category-picker.js';
@@ -16,14 +17,15 @@ import { save, state, ui } from './state.js';
 import { sparkTask } from './spark-actions.js';
 import { stepEditor } from './step-editor.js';
 
-const lossText = (t) => (t.bet.stake ? `${coins(t.bet.stake)} coins` : 'nothing');
+const lossOf = (t) => Stakes.lossOf(state, t, Date.now());
+const lossText = (t) => (lossOf(t) ? `${coins(lossOf(t))} coins` : 'nothing');
 
 /** Shows the result; the promise resolves when that screen has closed. */
 function lose(t, reason, note) {
   const now = Date.now();
   const delta = Elo.resolve(state, t, 0, Elo.total(t, now) || null, now, reason);
   save(); // before anything on screen can go wrong
-  return showOutcome(t, delta, { head: 'I called it.', note });
+  return showOutcome(t, delta, { head: 'I called it.', note, back: t.bet.stake + delta });
 }
 
 // ---------- finish ----------
@@ -109,7 +111,7 @@ const REPLAN = {
   continue: {
     // time is up
     title: 'Continue this task',
-    cost: (t) => t.bet.stake,
+    cost: lossOf,
     why: (cost) =>
       `This attempt is lost${cost ? `, and its ${coins(cost)} coins are gone` : ''}. Then a new bet starts.`,
   },

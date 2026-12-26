@@ -51,9 +51,12 @@ Native ES modules, named exports only. `src/main.js` is the page's only entry po
 - **TEMPORARY, remove before anyone else uses the app: no backward compatibility needed.** The app runs only on the owner's phone, so don't write migrations or keep support for old versions and data shapes; this overrides "User data" above. Still warn the owner when a change makes saved data or an installed version stop working, before it ships, and remind them at every release that this rule is still here and must go later.
 - **Coins never touch the odds:** `user.skill` is hidden, plain Elo, and the only one that sets them. Using coins for both makes the odds spiral down.
 - **`user.coins` includes locked coins**, in bronze. What is locked is read from the open bets, so never subtract a stake when a bet is taken: `Stakes.balance` does. Show amounts with `coins` or `signed` from `html.js`, which convert to the current metal.
-- **Bets store the stake and winnings the user was shown.** A loss costs the stake and nothing more. No surprise bonus below 50% odds: it would make ignoring my warnings pay.
+- **Bets store the stake and winnings the user was shown.** A loss never costs more than the stake. No surprise bonus below 50% odds: it would make ignoring my warnings pay.
 - **There must always be a way back from debt:** at the limit, with nothing open, one bet is on the house (stake 0).
 - **Steps share half of the parent's stake on top**, or the whole stake once the parent is lost, so splitting can't farm coins. Change steps through `Tasks.editSteps`.
+- **What a loss costs comes from `Stakes.lossOf`, not `bet.stake`:** a lost bet pays for the part that isn't done, less what its steps pay themselves, so losing everything costs the stake once.
+- **Without an estimate, time never lowers the odds:** the usual time is a guess, and a wrong one made short dares pay the maximum.
+- **A bet that comes back on other days is a habit** (`Tasks.isHabit`) and gets smaller stakes.
 - **Cards:** show the chance before a draw, never sell draws for money, no "almost", never on debt. The gold or silver star in the draw tells the truth: new or spare.
 - **Cards stay hidden until drawn:** never fetch, name, describe or even show a place for a card the player doesn't have. The repository is public, so plain cards are never committed: git ignores `packs/`. The encryption only stops peeking, because the key ships with the app.
 - **`user.history` is about bets only** (what they won and lost together): spending must not go through `Stakes.adjust`.

@@ -492,10 +492,25 @@ test('odds stay honest for someone who really wins half', () => {
 test('usual time replaces a missing estimate', () => {
   const s = freshState();
   Tree.find(s.tree, ['Work', 'Coding']).durs = [60, 60, 60];
-  const b = Elo.computeBet(s, { path: ['Work', 'Coding'], estimateMin: null, end: t0 + H }, t0);
+  const b = Elo.computeBet(s, { path: ['Work', 'Coding'], estimateMin: null, end: t0 + 4 * H }, t0);
   expect(b.basis.need).toEqual(60);
-  near(b.basis.adj, 200);
+  near(b.basis.adj, -200);
 });
+test('without an estimate a short deadline does not lower the odds', () => {
+  const s = player(),
+    now = Date.now();
+  s.tree.children = [{ ...s.tree, id: 'w', name: 'Work', children: [], durs: [87, 65, 87, 65, 87] }];
+  const bet = (min, more, others) =>
+    Elo.computeBet(s, { path: ['Work'], end: now + min * 60000, ...more }, now, others);
+  expect(bet(9).p).toBeCloseTo(0.5);
+  expect(bet(9).basis.capped).toBe(true);
+  expect(bet(9, { estimateMin: 60 }).p).toBeLessThan(0.1); // your own estimate still counts
+  expect(bet(1000).p).toBeGreaterThan(0.6); // plenty of time still helps
+  const other = { title: 'x', path: ['Work'], end: now + 9 * 60000 };
+  expect(bet(9, {}, [other]).p).toBeCloseTo(0.5);
+  expect(bet(60, { estimateMin: 30 }, [other]).basis.load).toBeCloseTo(4.5 / 2);
+});
+
 test('a chosen session starts with the bet, not before', () => {
   const s = freshState();
   const d = Analyze.analyzeLocal('write the report', s, { now: NOW }).drafts[0],

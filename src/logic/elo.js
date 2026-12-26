@@ -25,18 +25,24 @@ export function spentMin(task, now) {
 /** Minutes tracked over all attempts. */
 export const total = (t, now) => (t.carriedMin || 0) + spentMin(t, now);
 
+const paced = ({ base }) => !!base && base.progress > 0 && base.min >= 5;
+/** Only the category's usual time to go by. It may be about much bigger tasks, so it never makes a deadline look tight. */
+const guessed = (t) => !t.estimateMin && !paced(t);
+const GUESS_MAX = 0.5; // share of the time you have that a guess may fill: where time pressure is 0
+
 /** Minutes of work left, or null when neither you nor the category's history can say. */
-export function workLeft(state, t, sh) {
+export function workLeft(state, t, now, sh) {
   sh = sh || Tree.shrunk(state.tree, t.path || []);
   const base = t.base || { progress: 0, min: 0 };
   let all = t.estimateMin ? t.estimateMin * sh.overrun : sh.medianMin;
-  if (base.progress > 0 && base.min >= 5) {
+  if (paced(t)) {
     // you've shown your real pace on this very task
     const pace = base.min / base.progress;
     all = all == null ? pace : (all + pace) / 2;
   }
   if (all == null) return null;
-  return Math.max(0, all * (1 - base.progress) - (t.spentMin || 0) * (t.estimateMin ? sh.overrun : 1));
+  const left = Math.max(0, all * (1 - base.progress) - (t.spentMin || 0) * (t.estimateMin ? sh.overrun : 1));
+  return guessed(t) && t.end ? Math.min(left, Math.max(0, (t.end - now) / MIN) * GUESS_MAX) : left;
 }
 
 /**
@@ -51,14 +57,15 @@ export function computeBet(state, t, now, others, weight) {
   const competing = [];
   for (const o of others || []) {
     if (!o.end || o.end > t.end || o.end <= now) continue;
-    const rem = (workLeft(state, o) || 0) - (o.coveredMin || 0);
+    const rem = (workLeft(state, o, now) || 0) - (o.coveredMin || 0);
     if (rem <= 0) continue;
     load += rem * PARALLEL_WEIGHT;
     competing.push(o.title);
   }
   const available = Math.max(raw - load, raw * 0.1);
-  const left = workLeft(state, t, sh);
-  const need = left == null ? null : Math.max(1, left);
+  const left = workLeft(state, t, now, sh);
+  const most = guessed(t) ? available * GUESS_MAX : Infinity;
+  const need = left == null ? null : Math.min(most, Math.max(1, left));
   const tightness = need == null ? null : need / available;
   const adj = need == null ? 0 : tightAdj(tightness);
   const progress = t.base ? t.base.progress : 0;
@@ -81,6 +88,7 @@ export function computeBet(state, t, now, others, weight) {
       overrun: sh.overrun,
       need,
       usual: !t.estimateMin,
+      capped: need != null && need >= most, // the guess didn't fit, so time is left out of it
       tightness,
       available,
       raw,
@@ -115,11 +123,11 @@ export function goodPlan(task, now) {
 
 /** S: 1 win, 0 loss. actualMin: total over all attempts, or null. Returns the change in coins: the stake was already locked. */
 export function resolve(state, task, S, actualMin, now, reason) {
-  const { p, k, stake, win, weight } = task.bet;
+  const { p, k, win, weight } = task.bet;
   const bonus = S === 1 && goodPlan(task, now);
   const winnings = bonus ? Math.round(win * (1 + BONUS)) : win,
     times = S ? Stakes.surprise(state, p) : 1;
-  const delta = Stakes.adjust(state, S ? winnings * times : -stake, now);
+  const delta = Stakes.adjust(state, S ? winnings * times : -Stakes.lossOf(state, task, now), now);
   Stakes.countStreak(state, S === 1, weight);
   learn(state, task.bet, S);
 

@@ -146,7 +146,11 @@ function countdown(screen, bar, onEnd) {
 
 /** Where the coins went. back: the stake that is free again. */
 function coinsLine(won, delta, back, times, metal) {
-  if (!won) return delta ? `The ${coins(-delta, metal)} locked coins are gone.` : '';
+  const some = Math.round(back) > 0; // a loss gives back the part that was done
+  if (!won && !delta) return some ? `Your ${coins(back, metal)} locked coins are back.` : '';
+  // a hair less, so that halves don't round up on both sides
+  if (!won && some) return `The other ${coins(back - 1e-6, metal)} locked coins are back.`;
+  if (!won) return `The ${coins(-delta, metal)} locked coins are gone.`;
   const sum = back ? `Your ${coins(back, metal)} locked coins are back too.` : '';
   return times > 1 ? `${sum}</p><p class="surprise">Surprise: winnings ×${times}` : sum;
 }

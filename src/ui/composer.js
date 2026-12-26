@@ -93,7 +93,8 @@ function computeCards() {
     const batch = ui.eff.filter((x, j) => j !== i && x.ready && !x.abstain).map(asLoad);
     const odds = Elo.computeBet(state, asLoad(e), now, open.concat(batch)),
       spread = rows.length ? Tasks.WITH_STEPS : 1;
-    e.range = Stakes.limits(state, odds.p, { pledged, spread });
+    e.habit = Tasks.isHabit(state, e.title, now);
+    e.range = Stakes.limits(state, odds.p, { pledged, spread, habit: e.habit });
     if (!e.range) return refuse(e, 'coins');
     e.priced = (x) => ({ ...odds, ...Stakes.price(state, odds.p, x, e.range.house) });
     e.bet = e.priced(Stakes.pick(e.range, stake));

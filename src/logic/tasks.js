@@ -16,7 +16,10 @@ const PLAN_POOL = 1; // the parent already lost: its steps carry the whole stake
 const EXTEND_PRICE = 0.5; // share of the stake that is lost for moving a deadline before it passes; the rest stays on the bet
 
 export const NO_COINS = 'Not enough coins. Finish an open bet first.';
-const FREE_MS = 5 * 60000; // a bet can be taken back or re-estimated this long
+const { FREE_MS } = Stakes;
+export const LONG_MIN = 120; // longer than this is better done in steps
+const HABIT_DAYS = 2, // the same bet on this many earlier days makes it a habit
+  HABIT_WITHIN = 30 * 86400000;
 
 export const byId = (state, id) => state.tasks.find((t) => t.id === id) || null;
 export const next = (state, t) => state.tasks.find((x) => x.prevId === t.id && x.status !== 'cancelled') || null;
@@ -24,6 +27,17 @@ export const isDue = (state, t, now) => {
   const end = Session.taskEnd(state, t);
   return t.status === 'open' && end != null && end <= now;
 };
+
+/** You keep betting on this: it came up on other days before. Attempts and steps don't count. */
+export function isHabit(state, title, now) {
+  const key = Tree.norm(title),
+    day = (t) => new Date(t).toDateString();
+  const days = state.tasks
+    .filter((t) => !t.prevId && !t.parentId && t.status !== 'cancelled' && now - t.createdAt < HABIT_WITHIN)
+    .filter((t) => Tree.norm(t.title) === key)
+    .map((t) => day(t.createdAt));
+  return new Set(days.filter((d) => d !== day(now))).size >= HABIT_DAYS;
+}
 
 /** Current steps: cancelled ones and attempts that were replaced don't count. */
 export const steps = (state, id) =>
@@ -78,7 +92,7 @@ export function others(state, now, skip) {
       const o = shape(state, t, now);
       o.coveredMin = steps(state, t.id)
         .filter((s) => s.status === 'open')
-        .reduce((sum, s) => sum + (Elo.workLeft(state, shape(state, s, now)) || 0), 0);
+        .reduce((sum, s) => sum + (Elo.workLeft(state, shape(state, s, now), now) || 0), 0);
       return o;
     });
 }
@@ -127,9 +141,12 @@ function replanInput(t, prog, end, now) {
 const isStep = (state, t) => !!byId(state, t.parentId);
 
 /** Coins of a new attempt. A step keeps its share; for a task you choose. Null when there aren't enough. */
-function retryCoins(state, t, p, chosen) {
+function retryCoins(state, t, p, chosen, now) {
   if (!isStep(state, t)) {
-    const range = Stakes.limits(state, p, { losing: t.status === 'open' ? t : null });
+    const range = Stakes.limits(state, p, {
+      losing: t.status === 'open' ? t : null,
+      habit: isHabit(state, t.title, now),
+    });
     return range && { range, size: Stakes.pick(range, chosen), house: range.house };
   }
   const { size, stake } = t.bet;
@@ -145,7 +162,7 @@ export function replanBet(state, t, prog, end, now, { extending, stake } = {}) {
   const odds = Elo.computeBet(state, input, now, others(state, now, kin(state, t.id)), t.bet.weight);
   const coins = extending
     ? { range: null, size: t.bet.size * (1 - EXTEND_PRICE), house: !t.bet.stake }
-    : retryCoins(state, t, odds.p, stake);
+    : retryCoins(state, t, odds.p, stake, now);
   if (!coins) return { p: odds.p, range: null };
   return { p: odds.p, range: coins.range, bet: { ...odds, ...Stakes.price(state, odds.p, coins.size, coins.house) } };
 }
@@ -321,7 +338,7 @@ export function plan(state, parent, rows, now, parentEnd, fallbackEnd) {
 
 /** Coins it costs to remove these steps: nothing while they are fresh, otherwise the same as giving up. */
 export const removalCost = (state, list, now) =>
-  list.reduce((s, t) => s + (isFree(state, t, now) ? 0 : t.bet.stake), 0);
+  list.reduce((s, t) => s + (isFree(state, t, now) ? 0 : Stakes.lossOf(state, t, now)), 0);
 
 /** The steps of p, a result of plan, lock more coins than there are. */
 export function tooMany(state, p) {

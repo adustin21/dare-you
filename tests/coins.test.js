@@ -169,6 +169,81 @@ test('a rounding error does not keep you from a card', () => {
   expect(Stakes.canBuyCard(s, Cards.packs[0])).toBe(true);
 });
 
+// ---------- a lost bet with steps ----------
+const LATER = T0 + 6 * 60000; // steps can't be taken back any more
+const withSteps = (n) => {
+  const s = player(),
+    t = place(s, { stake: 60, deadline: T0 + 9 * H });
+  const list = Tasks.split(
+    s,
+    t,
+    Array.from({ length: n }, (_, i) => ({ title: `s${i}` })),
+    T0,
+  );
+  const lose = (...bets) => bets.forEach((x) => Elo.resolve(s, x, 0, null, LATER));
+  return { s, t, list, lose };
+};
+
+test('losing everything costs the stake once, in any order', () => {
+  for (const order of [(t, l) => [t, ...l], (t, l) => [...l, t]]) {
+    const { s, t, list, lose } = withSteps(3);
+    lose(...order(t, list));
+    expect(s.user.coins).toBeCloseTo(1200 - 60);
+    expect(Stakes.locked(s)).toBe(0);
+  }
+});
+
+test('steps of steps are not charged twice either', () => {
+  const { s, t, list, lose } = withSteps(2);
+  const subs = Tasks.split(s, list[0], [{ title: 'a' }, { title: 'b' }], T0);
+  lose(...subs, ...list, t);
+  expect(s.user.coins).toBeCloseTo(1200 - 60);
+});
+
+test('a lost parent pays for the part that is not done', () => {
+  const { s, t, list, lose } = withSteps(4);
+  list.slice(0, 3).forEach((x) => Elo.resolve(s, x, 1, null, LATER));
+  const before = s.user.coins;
+  lose(list[3], t);
+  expect(before - s.user.coins).toBeCloseTo(60 / 4);
+});
+
+test('a loss is never free, and steps added late do not make it cheaper', () => {
+  const { s, t, list } = withSteps(1);
+  Elo.resolve(s, list[0], 1, null, LATER);
+  expect(Stakes.lossOf(s, t, LATER)).toBe(30);
+  const b = withSteps(1);
+  b.lose(b.list[0]);
+  for (const x of Tasks.split(b.s, b.t, [{ title: 'a' }, { title: 'b' }], LATER)) Elo.resolve(b.s, x, 1, null, LATER);
+  b.lose(b.t);
+  expect(b.s.user.coins).toBeCloseTo(1200 - 60);
+  const c = withSteps(1);
+  expect(Stakes.lossOf(c.s, c.t, T0)).toBe(60); // the step could still be taken back
+});
+
+test('a new attempt pays in full: steps done before it do not count', () => {
+  const { s, t, list, lose } = withSteps(2);
+  Elo.resolve(s, list[0], 1, null, LATER);
+  lose(list[1], t);
+  const again = Tasks.retry(s, t, 0.5, T0 + 9 * H, LATER + 1);
+  expect(Stakes.lossOf(s, again, LATER + 1)).toBe(again.bet.stake);
+});
+
+// ---------- habits ----------
+test('the same bet on two earlier days is a habit, with smaller stakes', () => {
+  const s = player(),
+    day = 24 * H;
+  const add = (at, more) => Tasks.create(s, { title: 'Get up', path: ['Work'], bet: place(s).bet, ...more }, at);
+  add(T0 - 2 * day);
+  add(T0 - 2 * day + H);
+  add(T0 - day, { status: 'cancelled' });
+  expect(Tasks.isHabit(s, 'get up', T0)).toBe(false);
+  add(T0 - day);
+  expect(Tasks.isHabit(s, 'get up', T0)).toBe(true);
+  expect(Tasks.isHabit(s, 'get up', T0 + 40 * day)).toBe(false);
+  expect(Stakes.limits(player(), 0.4, { habit: true })).toMatchObject({ max: 36, suggested: 18 });
+});
+
 // ---------- metals ----------
 test('10,000 bronze become silver for good, with tighter multipliers', () => {
   const s = rich(9990);

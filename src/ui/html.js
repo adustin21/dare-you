@@ -16,7 +16,7 @@ export const pct = (p) => Math.round(p * 100) + '%';
 export const chance = (b) => (b.pAll == null ? b.p : b.pAll);
 
 /** An amount in a metal, by default the one you have now. The state counts everything in bronze. */
-const amount = (x, metal = Stakes.tier(state)) => Math.round(x / metal.per);
+const amount = (x, metal = Stakes.tier(state)) => Math.sign(x) * Math.round(Math.abs(x) / metal.per);
 const digits = (n) => Math.abs(n).toLocaleString('en-US');
 export const coins = (x, metal) => (amount(x, metal) < 0 ? '−' : '') + digits(amount(x, metal));
 export const signed = (x, metal) => (amount(x, metal) > 0 ? '+' : '') + coins(x, metal);

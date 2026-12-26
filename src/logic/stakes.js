@@ -16,6 +16,8 @@ export const HARD_P = 0.6; // odds below this are a harder task
 export const SPARK = 0.5; // a spark suggests half of a normal stake
 const DEBT = 0.1; // how far below zero the balance may go, as a share of the most coins you ever had
 export const MAX_OPEN = 5;
+const HABIT = 0.03; // most you can stake on something you bet on again and again
+export const FREE_MS = 5 * 60000; // a bet can be taken back or re-estimated this long
 export const COMEBACK = 1.5; // winnings of the small bet offered right after a loss
 
 const SAFE = 0.95, // odds with the lowest and the highest multiplier
@@ -78,6 +80,39 @@ export function adjust(state, delta, now) {
   return delta;
 }
 
+// ---------- what a loss costs ----------
+/** Steps of t that were running during this bet: a new attempt takes over the steps of the one before. */
+const stepsOf = (state, t) =>
+  state.tasks.filter(
+    (s) => s.parentId === t.id && s.status !== 'cancelled' && (isOpen(s) || s.resolvedAt >= t.createdAt),
+  );
+
+/**
+ * The part of t that isn't done, 0..1. By count and by weight, whichever says less is done: steps added late weigh
+ * nothing, so they can't make a loss cheaper. A lost bet is never all done, even with every step finished.
+ */
+function unfinished(state, t) {
+  const list = stepsOf(state, t).filter((s) => !state.tasks.some((x) => x.prevId === s.id && x.status !== 'cancelled'));
+  if (!list.length) return 1;
+  const won = list.filter((s) => s.status === 'won'),
+    weigh = (some) => some.reduce((sum, s) => sum + s.bet.weight, 0),
+    all = weigh(list);
+  const done = Math.min(won.length / list.length, all ? weigh(won) / all : 0);
+  return Math.max(1 - done, 1 / (list.length + 1));
+}
+
+/** What the steps of t have cost, or will if they are lost too. Open ones that can still be taken back don't count. */
+const stepsCost = (state, t, now) =>
+  stepsOf(state, t).reduce((sum, s) => {
+    const below = stepsCost(state, s, now);
+    if (s.status === 'lost') return sum + below - s.delta - (s.paid || 0);
+    if (s.status === 'won') return sum + below;
+    return sum + (now - s.createdAt < FREE_MS ? 0 : Math.max(below, s.bet.stake * unfinished(state, s)));
+  }, 0);
+
+/** Coins that losing t costs now: its stake for the part that isn't done, less what its steps pay themselves. */
+export const lossOf = (state, t, now) => Math.max(0, t.bet.stake * unfinished(state, t) - stepsCost(state, t, now));
+
 // ---------- open bets ----------
 /** Tasks count once with all their steps. The small bet after a slip is free, and so is the one spark. */
 function openBets(state) {
@@ -95,9 +130,9 @@ export const freeSlots = (state) => MAX_OPEN - openBets(state).size;
 /**
  * The stakes you can choose at odds p: { min, max, suggested, house }, or null when you must finish something first.
  * pledged: coins that other drafts will lock. losing: an open bet that is about to be lost. half: for a spark.
- * spread: what is locked in all, as a multiple of the stake (steps lock half of it again).
+ * spread: what is locked in all, as a multiple of the stake (steps lock half of it again). habit: smaller stakes.
  */
-export function limits(state, p, { pledged = 0, losing = null, half = false, spread = 1 } = {}) {
+export function limits(state, p, { pledged = 0, losing = null, half = false, spread = 1, habit = false } = {}) {
   const { per } = tier(state),
     whole = (x) => Math.floor(x / per + 1e-9) * per;
   const min = MIN * per,
@@ -109,8 +144,9 @@ export function limits(state, p, { pledged = 0, losing = null, half = false, spr
       !pledged && ![...state.tasks, ...state.sparks, ...state.abstains].some((x) => isOpen(x) && x !== losing);
     return idle ? { min, max: min, suggested: min, house: true } : null;
   }
-  const max = Math.max(min, whole(Math.min(all * (p < HARD_P ? HARD : NORMAL), cash / spread)));
-  const suggested = clamp(Math.round((all * SUGGEST * (half ? SPARK : 1)) / per) * per, min, max);
+  const most = habit ? HABIT : p < HARD_P ? HARD : NORMAL;
+  const max = Math.max(min, whole(Math.min(all * most, cash / spread)));
+  const suggested = clamp(Math.round((all * SUGGEST * (half || habit ? SPARK : 1)) / per) * per, min, max);
   return { min, max, suggested, house: false };
 }
 
