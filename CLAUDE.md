@@ -24,7 +24,7 @@ Native ES modules, named exports only. `src/main.js` is the page's only entry po
 - `analyze.js` is where an LLM will plug in later: the UI only uses `analyze` / `finalize` and the draft shape.
 - `parser.js` finds dates and estimates, `phrase.js` reads the sentence, `categorizer.js` ranks categories, `vocab.js` holds the verbs they share.
 - `tree.js`: categories. `tasks.js`: steps, attempts, extending, splitting. `elo.js`: odds. `stakes.js`: what a bet pays, the only place that changes the visible score. `session.js`: sessions and expiry.
-- `sparks.js`: short bets on starting. `abstain.js`: "I won't do X until...", cut into segments that are settled one by one. Both have their own lists in the state, not `state.tasks`.
+- `sparks.js`: short bets on starting, won by pressing "I started" before the countdown ends. `abstain.js`: "I won't do X until...", cut into segments that are settled one by one. Both have their own lists in the state, not `state.tasks`.
 - `model.js`: the shape of new data. `store.js`: saving, migrations, export and import.
 
 **`src/ui/`**

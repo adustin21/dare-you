@@ -1428,6 +1428,144 @@ form.stack {
 .spark.waiting .spark-clock {
   color: var(--md-sys-color-primary);
 }
+.spark-clock.last {
+  animation: beat 1000ms linear infinite;
+}
+.spark .bar {
+  --m3e-linear-progress-indicator-thickness: 8px; /* as on the result screen */
+  margin-bottom: 12px;
+}
+.dlg-body.sp-form {
+  gap: 12px;
+}
+.sp-time {
+  width: 100%;
+  height: 80px;
+  padding: 24px 16px 8px;
+  border: 0;
+  color: var(--md-sys-color-on-surface);
+  font: var(--dy-type-number);
+  font-size: 40px;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.sp-form .sp-time {
+  margin: 0;
+  outline: none; /* its border shows that it is active */
+}
+.sp-time span {
+  text-align: left;
+}
+.sp-form[data-active='time'] .sp-time {
+  box-shadow: inset 0 0 0 2px var(--md-sys-color-primary);
+}
+.sp-form[data-active='time'] .sp-time span {
+  color: var(--md-sys-color-primary);
+}
+@media (pointer: coarse) {
+  .sp-form[data-active='title'] .sp-keys {
+    display: none;
+  }
+}
+.sp-keys {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  touch-action: manipulation; /* fast taps must not zoom */
+  --m3e-button-medium-label-text-font-size: 24px;
+}
+.sp-odds {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 32px;
+}
+/* a short phone: the whole keypad without scrolling */
+@media (max-height: 720px) {
+  .dlg-body.sp-form {
+    gap: 8px;
+  }
+  .sp-time {
+    height: 60px;
+    padding: 20px 16px 4px;
+    font-size: 32px;
+  }
+  .sp-keys {
+    --m3e-button-medium-container-height: 48px;
+  }
+}
+/* a short phone with its keyboard open */
+@media (max-height: 400px) {
+  .dlg:has(.sp-form) {
+    gap: 8px;
+  }
+}
+/* the countdown on the whole screen: the result screen's layout in the loudest colour */
+dialog.result.going {
+  background: var(--md-sys-color-primary);
+  color: var(--md-sys-color-on-primary);
+  --x: 50vw;
+  --y: 100vh;
+}
+dialog.result.going:has(.last) {
+  background: var(--dy-color-odds-against);
+  color: var(--dy-color-on-odds-against);
+}
+.going .result-b p {
+  font: var(--md-sys-typescale-title-large);
+}
+/* a long title must not push the buttons off the screen */
+.going .result-b p:first-child {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  overflow: hidden;
+}
+@media (max-height: 480px) {
+  .going .result-b p:first-child {
+    -webkit-line-clamp: 1;
+  }
+}
+.sp-late {
+  text-align: center;
+}
+.going .spark-clock {
+  font: var(--dy-type-odds);
+  font-size: min(32vw, 24vh, 200px);
+  line-height: 1.1;
+}
+.going :is(.win, .loss) {
+  color: inherit;
+}
+.going .result-f {
+  --m3e-filled-button-container-color: var(--md-sys-color-surface);
+  --m3e-filled-button-label-text-color: var(--md-sys-color-on-surface);
+  --m3e-filled-button-icon-color: var(--md-sys-color-on-surface);
+  --m3e-filled-button-hover-label-text-color: var(--md-sys-color-on-surface);
+  --m3e-filled-button-hover-icon-color: var(--md-sys-color-on-surface);
+  --m3e-filled-button-focus-label-text-color: var(--md-sys-color-on-surface);
+  --m3e-filled-button-focus-icon-color: var(--md-sys-color-on-surface);
+  --m3e-filled-button-pressed-label-text-color: var(--md-sys-color-on-surface);
+  --m3e-filled-button-pressed-icon-color: var(--md-sys-color-on-surface);
+}
+.going .result-f > .btn {
+  width: 100%;
+}
+.going-more {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+@keyframes beat {
+  0% {
+    transform: scale(1.08);
+  }
+  40% {
+    transform: none;
+  }
+}
 .sparklist {
   list-style: none;
   margin: 0;

@@ -1,10 +1,12 @@
 /* Your data as a whole: export, import, reset, and changes made in another tab. */
 import * as Model from '../logic/model.js';
+import * as Sparks from '../logic/sparks.js';
 import * as Store from '../logic/store.js';
 import { refreshCards, setText } from './composer.js';
 import { askConfirm } from './dialogs.js';
 import { el, toast } from './dom.js';
 import { commit, renderAll } from './render.js';
+import { closeCountdown } from './spark-actions.js';
 import { setState, state } from './state.js';
 import { wizard } from './wizard.js';
 
@@ -50,6 +52,7 @@ export function watchData() {
     if (ev.key !== Store.KEY) return;
     setState(Store.load());
     renderAll();
+    if (!Sparks.current(state)) closeCountdown(); // started or cancelled in the other tab
     refreshCards();
   });
 }

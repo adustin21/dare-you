@@ -15,8 +15,7 @@ const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** Call after drawing: the cards of these bets land. The next redraw drops the class, so it never plays twice. */
 export function lockIn(ids) {
-  for (const card of $$(':is(#view-bets, #view-sparks) .card'))
-    card.classList.toggle('locked', ids.includes(card.dataset.id));
+  for (const card of $$('#view-bets .card')) card.classList.toggle('locked', ids.includes(card.dataset.id));
 }
 
 let result = null; // the result screen that is open: { draw }
@@ -60,6 +59,42 @@ function settle(card, draw) {
   if (empty) empty.classList.add('arrives');
 }
 
+const WAVE_PX = 40; // the library's wavelength
+const WAVE_SHARE = 0.45; // speed of the waves next to the end that grows
+/**
+ * A countdown on a bar with dir="rtl": the used time (0 to 1) grows in from the right, and the time left shrinks towards
+ * the stop on the left. The library draws the wave from its left end, which is the one that grows here and would carry
+ * the waves along: so they are held back, to follow it slower.
+ */
+function showUsed(bar, used) {
+  bar.value = Math.min(1, Math.max(0, used)) * 100;
+  const wave = bar.shadowRoot?.querySelector('.wave-path'); // inside the library: without it the wave keeps its speed
+  const back = ((1 - WAVE_SHARE) * bar.clientWidth * bar.value) / 100 / WAVE_PX; // in waves
+  for (const a of wave ? wave.getAnimations() : []) {
+    if (a.playState !== 'paused') a.pause();
+    a.currentTime = (100 - back) * 1000; // one wave a second, to the left; 100: stay above zero
+  }
+}
+
+let moving = false;
+
+/** Moves the bars of a running countdown every frame, until none can be seen. updateClocks starts it again. */
+export function moveCountdowns() {
+  if (moving) return;
+  const step = () => {
+    const bars = $$('[data-count]').filter((b) => b.clientWidth);
+    moving = bars.length > 0;
+    if (!moving) return;
+    for (const bar of bars) {
+      const start = +bar.dataset.start,
+        end = +bar.dataset.end;
+      showUsed(bar, (Date.now() - start) / (end - start));
+    }
+    requestAnimationFrame(step);
+  };
+  step();
+}
+
 /** Counts down on the bar, but not while a finger is on the screen or the page is hidden. */
 function countdown(screen, bar, onEnd) {
   const opened = performance.now();
@@ -70,7 +105,7 @@ function countdown(screen, bar, onEnd) {
   const tick = (now) => {
     if (!pressed) left -= Math.min(100, Math.max(0, now - last)); // a hidden page draws no frames
     last = now;
-    bar.value = Math.max(0, (left / RESULT_MS) * 100);
+    showUsed(bar, 1 - left / RESULT_MS);
     if (left <= 0) return onEnd();
     frame = requestAnimationFrame(tick);
   };
@@ -111,7 +146,7 @@ export function showOutcome(t, delta, { head, note }) {
   screen.setAttribute('aria-labelledby', 'result-h');
   screen.innerHTML = `<div class="result-b">${badge(won, delta)}<h2 id="result-h">${esc(head)}</h2>
       <p><b>${esc(t.title)}</b>${note ? `<br>${esc(note)}` : ''}</p></div>
-    <div class="result-f"><m3e-linear-progress-indicator variant="${won ? 'wavy' : 'flat'}" value="100" aria-hidden="true"></m3e-linear-progress-indicator>
+    <div class="result-f"><m3e-linear-progress-indicator variant="${won ? 'wavy' : 'flat'}" dir="rtl" value="0" aria-hidden="true"></m3e-linear-progress-indicator>
       ${button('text', '', 'Continue')}</div>`;
   document.body.append(screen);
   screen.showModal();

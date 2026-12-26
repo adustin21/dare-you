@@ -1,83 +1,109 @@
 /* Sparks: a short bet on starting. */
 import { expect, test } from 'vitest';
+import { fmtSpan } from '../src/logic/dates.js';
 import * as Model from '../src/logic/model.js';
+import { parseStart } from '../src/logic/parser.js';
 import * as Sparks from '../src/logic/sparks.js';
 import * as Stakes from '../src/logic/stakes.js';
-import * as Tasks from '../src/logic/tasks.js';
 
 const MIN = 60000;
 const T0 = new Date(2026, 11, 22, 10, 0).getTime();
-const spec = { title: 'Write the intro', windowMin: 5, blockMin: 15 };
+const spec = { title: 'Write the intro', windowMin: 5 };
 const place = (s, now = T0, more) => Sparks.create(s, { ...spec, ...more }, now);
 const win = (s, now, more) => {
   const x = place(s, now, more);
-  Sparks.start(s, x, now + MIN);
-  Sparks.tick(s, now + (1 + x.blockMin) * MIN);
+  Sparks.start(s, x, now + 1000);
   return x;
 };
 
-test('odds start at 80% and follow my record for the same window and length', () => {
+test('odds start at 80% and follow my record with similar countdowns', () => {
   const s = Model.fresh();
-  expect(Sparks.offer(s, 5, 15).p).toBeCloseTo(0.8);
+  expect(Sparks.offer(s, 5).p).toBeCloseTo(0.8);
   win(s, T0);
-  expect(Sparks.offer(s, 5, 15).p).toBeCloseTo(5 / 6);
-  expect(Sparks.offer(s, 2, 15).p).toBeCloseTo(0.8);
+  expect(Sparks.offer(s, 5).p).toBeCloseTo(5 / 6);
+  expect(Sparks.offer(s, 3).p).toBeCloseTo(5 / 6);
+  expect(Sparks.offer(s, 10).p).toBeCloseTo(5 / 6);
+  expect(Sparks.offer(s, 1).p).toBeCloseTo(0.8);
 });
 
 test('stakes are half of a normal bet', () => {
   const s = Model.fresh(),
-    b = Sparks.offer(s, 5, 15);
+    b = Sparks.offer(s, 5);
   expect(b.k).toBeCloseTo(Stakes.kFor(s) / 2);
   expect(b.win).toBeCloseTo(b.k * 0.2);
   expect(b.lose).toBeCloseTo(b.k * 0.8);
 });
 
-test('starting in time and reaching the end wins, by itself', () => {
+test('starting in time wins at once', () => {
   const s = Model.fresh(),
     x = place(s);
   Sparks.start(s, x, T0 + 4 * MIN);
-  expect(Sparks.tick(s, T0 + 18 * MIN).settled).toEqual([]);
-  const { settled, changed } = Sparks.tick(s, T0 + 60 * MIN); // the app was closed meanwhile
-  expect(changed).toBe(true);
-  expect(settled).toEqual([x]);
-  expect(x.status).toBe('won');
-  expect(x.resolvedAt).toBe(T0 + 19 * MIN);
+  expect([x.status, x.reason, x.resolvedAt]).toEqual(['won', 'done', T0 + 4 * MIN]);
   expect(s.user.elo).toBeCloseTo(1200 + x.bet.win);
   expect(x.eloDelta).toBeCloseTo(x.bet.win);
   expect(s.user.skill).toBeCloseTo(1200 + x.bet.k * (1 - x.bet.p));
   expect(s.user.games).toBeCloseTo(0.5);
+  expect(() => Sparks.start(s, x, T0 + 4 * MIN)).toThrow(); // a second tap doesn't pay twice
+  expect(Sparks.tick(s, T0 + 60 * MIN).changed).toBe(false);
 });
 
 test('not starting in time loses, and starting late is refused', () => {
   const s = Model.fresh(),
     x = place(s);
   expect(() => Sparks.start(s, x, T0 + 5 * MIN)).toThrow();
-  Sparks.tick(s, T0 + 5 * MIN);
-  expect([x.status, x.reason]).toEqual(['lost', 'late']);
+  expect(Sparks.tick(s, T0 + 5 * MIN - 1).settled).toEqual([]);
+  expect(Sparks.tick(s, T0 + 60 * MIN).settled).toEqual([x]); // the app was closed meanwhile
+  expect([x.status, x.reason, x.resolvedAt]).toEqual(['lost', 'late', T0 + 5 * MIN]);
   expect(s.user.elo).toBeCloseTo(1200 - x.bet.lose);
 });
 
-test('stopping early loses; stopping after the end does not', () => {
+test('a spark that was already running under the old rules is won', () => {
   const s = Model.fresh(),
-    a = place(s);
-  Sparks.start(s, a, T0);
-  Sparks.stop(s, a, T0 + 3 * MIN);
-  expect([a.status, a.reason]).toEqual(['lost', 'stopped']);
-  const b = place(s, T0 + 10 * MIN);
-  Sparks.start(s, b, T0 + 10 * MIN);
-  Sparks.stop(s, b, T0 + 25 * MIN);
-  expect(b.status).toBe('won');
+    x = place(s);
+  Object.assign(x, { startedAt: T0 + MIN, blockMin: 25 });
+  Sparks.tick(s, T0 + 30 * MIN);
+  expect(x.status).toBe('won');
 });
 
-test('cancelling is free for a minute, and only before Start', () => {
+test('any countdown from 10 seconds to 60 minutes', () => {
+  const s = Model.fresh();
+  for (const windowMin of [0, 9 / 60, 3601 / 60, null, NaN]) expect(() => place(s, T0, { windowMin })).toThrow();
+  const x = place(s, T0, { windowMin: Sparks.fromDigits('15') });
+  expect(Sparks.endOf(x)).toBe(T0 + 15000);
+  expect(Sparks.validWindow(60)).toBe(true);
+});
+
+test.each([
+  ['15', 15, '15'],
+  ['130', 90, '130'],
+  ['90', 90, '130'], // like a timer: 90 seconds
+  ['300', 180, '300'],
+  ['6000', 3600, '6000'],
+  ['', 0, '0'],
+])('keypad digits "%s" are %i seconds', (typed, sec, shown) => {
+  expect(Sparks.seconds(Sparks.fromDigits(typed))).toBe(sec);
+  expect(Sparks.toDigits(Sparks.fromDigits(typed))).toBe(shown);
+});
+
+test('spans are written to the second', () => {
+  expect([15, 60, 90, 3600].map((n) => fmtSpan(n))).toEqual([
+    '15 seconds',
+    '1 minute',
+    '1 minute 30 seconds',
+    '60 minutes',
+  ]);
+  expect(fmtSpan(90, true)).toBe('1m 30s');
+});
+
+test('cancelling is free for a quarter of the countdown, at most a minute', () => {
   const s = Model.fresh(),
-    a = place(s);
-  Sparks.cancel(s, a, T0 + 30000);
+    a = place(s, T0, { windowMin: 1 });
+  expect(() => Sparks.cancel(s, a, T0 + 15000)).toThrow();
+  Sparks.cancel(s, a, T0 + 14000);
   expect([a.status, s.user.elo]).toEqual(['cancelled', 1200]);
-  const b = place(s);
-  expect(() => Sparks.cancel(s, b, T0 + MIN)).toThrow();
-  Sparks.start(s, b, T0 + 10);
-  expect(() => Sparks.cancel(s, b, T0 + 20)).toThrow();
+  const b = place(s, T0, { windowMin: 30 });
+  expect(Sparks.canCancel(b, T0 + MIN - 1)).toBe(true);
+  expect(Sparks.canCancel(b, T0 + MIN)).toBe(false);
 });
 
 test('only one spark at a time', () => {
@@ -86,14 +112,14 @@ test('only one spark at a time', () => {
   expect(() => place(s, T0 + 1)).toThrow();
 });
 
-test('after a loss a smaller spark pays more, once and for half an hour', () => {
+test('after a loss a second try pays more, once and for half an hour', () => {
   const s = Model.fresh(),
     a = place(s);
   expect(Sparks.comeback(s, T0)).toBe(null);
   Sparks.tick(s, T0 + 5 * MIN);
   expect(Sparks.comeback(s, T0 + 6 * MIN)).toBe(a);
   expect(Sparks.comeback(s, T0 + 36 * MIN)).toBe(null);
-  const b = place(s, T0 + 6 * MIN, { blockMin: 5, comeback: true });
+  const b = place(s, T0 + 6 * MIN, { comeback: true });
   expect(b.bet.win).toBeCloseTo(b.bet.k * (1 - b.bet.p) * Stakes.COMEBACK);
   Sparks.tick(s, T0 + 11 * MIN);
   expect(b.status).toBe('lost');
@@ -101,23 +127,27 @@ test('after a loss a smaller spark pays more, once and for half an hour', () => 
   expect(place(s, T0 + 12 * MIN, { comeback: true }).comeback).toBe(false); // can't be claimed without a loss
 });
 
-test('a spark on a bet adds its minutes to that bet once', () => {
+test('sparks won on a bet are counted there', () => {
   const s = Model.fresh();
-  const bet = { p: 0.5, k: 40, win: 20, lose: 20, weight: 1 };
-  const t = Tasks.create(s, { title: 'Report', path: [], deadline: T0 + 600 * MIN, bet }, T0);
-  win(s, T0, { taskId: t.id });
-  expect(t.timer.spentMs).toBe(15 * MIN);
-  t.timer.since = T0 + 20 * MIN; // the timer runs as well: don't count twice
-  win(s, T0 + 20 * MIN, { taskId: t.id });
-  expect(t.timer.since).toBe(T0 + 20 * MIN);
-  expect(t.timer.spentMs).toBe(15 * MIN);
-  expect(Sparks.doneFor(s, t.id)).toBe(2);
+  win(s, T0, { taskId: 'a' });
+  win(s, T0 + MIN, { taskId: 'b' });
+  expect(Sparks.doneFor(s, 'a')).toBe(1);
 });
 
-test('a chain counts minutes of sparks won close together', () => {
-  const s = Model.fresh();
-  win(s, T0);
-  const b = win(s, T0 + 20 * MIN);
-  expect(Sparks.chainMin(s, b.resolvedAt)).toBe(30);
-  expect(Sparks.chainMin(s, b.resolvedAt + 60 * MIN)).toBe(0);
+test.each([
+  ['write the intro', 'Write the intro', null],
+  ["I'll start writing the intro within 5 minutes", 'Write the intro', 5],
+  ['in 3 min clean the desk', 'Clean the desk', 3],
+  ['clean the desk within the next 10m', 'Clean the desk', 10],
+  ['start the dishwasher', 'Start the dishwasher', null],
+  ['read a page in 30 seconds', 'Read a page', 0.5],
+  ['read a page within 1 min 30 sec', 'Read a page', 1.5],
+  ['read a page within a minute', 'Read a page', 1],
+  ['read a page in 1.5 min', 'Read a page', 1.5],
+  ['log in', 'Log in', null],
+  ['read for 25 minutes', 'Read for 25 minutes', null],
+  ['read 10 pages in 2 hours', 'Read 10 pages', 120],
+  ['within 5 minutes', '', 5],
+])('reads "%s"', (text, title, min) => {
+  expect(parseStart(text)).toEqual({ title, min });
 });

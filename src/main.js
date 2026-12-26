@@ -6,7 +6,7 @@ import * as Session from './logic/session.js';
 import * as Abstain from './logic/abstain.js';
 import * as Sparks from './logic/sparks.js';
 import { abstainActions } from './ui/abstain-actions.js';
-import { sparkActions } from './ui/spark-actions.js';
+import { openCountdown, sparkActions } from './ui/spark-actions.js';
 import { onBetAction } from './ui/bet-actions.js';
 import { addRootCategory, openCategory } from './ui/category-actions.js';
 import { renderComposer, setText, watchComposer } from './ui/composer.js';
@@ -79,9 +79,10 @@ drawIcons();
 
 for (const { tick } of [Session, Sparks, Abstain]) tick(state, Date.now());
 save();
-setTab('bets');
+setTab(Sparks.current(state) ? 'sparks' : 'bets');
 renderAll();
 renderComposer();
+openCountdown(); // still running from before
 setInterval(updateClocks, 1000);
 setInterval(checkDeadlines, 15000);
 watchForUpdates();

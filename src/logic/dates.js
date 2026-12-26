@@ -84,6 +84,12 @@ export function fmtDur(min) {
   return m ? `${h}h ${m}m` : `${h}h`;
 }
 
+/** To the second, in words or short: "1 minute 30 seconds", "1m 30s". */
+export function fmtSpan(sec, short) {
+  const part = (n, word) => n > 0 && (short ? n + word[0] : `${n} ${word}${n === 1 ? '' : 's'}`);
+  return [part(Math.floor(sec / 60), 'minute'), part(sec % 60, 'second')].filter(Boolean).join(' ');
+}
+
 export function fmtLeft(ms) {
   if (ms <= 0) return 'expired';
   return fmtDur(Math.ceil(ms / MIN));

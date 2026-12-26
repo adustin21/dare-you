@@ -297,6 +297,30 @@ export function cleanTitle(t, verbs) {
   return Phrase.capital(t);
 }
 
+// ---------- sparks ----------
+const START_LEAD = /^\s*(?:i['’]?ll|i\s+will|i['’]?m\s+going\s+to)\s+start\s+(?:to\s+)?/i;
+const SEC_SRC = '(\\d+)\\s*(?:s|secs?|seconds?)(?![\\p{L}\\d])';
+const START_IN = new RegExp(
+  `\\b(?:with)?in\\s+(?:about\\s+|~\\s*|the\\s+next\\s+)?(?:${SEC_SRC}|(an?\\s+min(?:ute)?\\b)|(${DUR_SRC})(?:\\s*(?:and\\s+)?${SEC_SRC})?)`,
+  'iu',
+);
+
+/** Like durMin, but "1.5 min" stays 1.5: a spark counts in seconds. */
+const exactMin = (s) => (/^\d+[.,]\d+\s*m/i.test(s) ? parseFloat(s.replace(',', '.')) : durMin(s));
+
+/** "I'll start writing the intro within 5 min" -> { title: 'Write the intro', min: 5 }. min is null without a time. */
+export function parseStart(text) {
+  const m = START_IN.exec(text);
+  const min = m && (m[1] ? +m[1] / 60 : m[2] ? 1 : exactMin(m[3]) + (+m[4] || 0) / 60);
+  const rest = (min ? mask(text, m.index, m.index + m[0].length) : text)
+    .replace(START_LEAD, '')
+    .replace(FILLER, '')
+    .replace(EDGE_JUNK, '')
+    .replace(/\s+/g, ' ');
+  const [first, ...others] = rest.split(' ');
+  return { title: Phrase.capital([baseVerb(first, Vocab.VERBS), ...others].join(' ')), min };
+}
+
 // ---------- one clause ----------
 export function parseClause(src, off, now, tree, opts) {
   opts = opts || {};

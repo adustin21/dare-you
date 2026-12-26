@@ -1,5 +1,5 @@
 /* The Sparks tab: the spark that is running, or what to start next. State in, HTML out. */
-import { clock, fmtDur, sameDay } from '../logic/dates.js';
+import { clock, fmtSpan, sameDay } from '../logic/dates.js';
 import * as Sparks from '../logic/sparks.js';
 import { spot } from './graphics.js';
 import { button, esc, pct, signed, stakes } from './html.js';
@@ -8,48 +8,46 @@ import { icon } from './icons.js';
 const act = (cls, name, x, label, iconName) =>
   button(cls, `data-act="${name}"${x ? ` data-ref="${x.id}"` : ''}`, label, iconName);
 
-/** Counts down in seconds: updateClocks in session-actions.js updates every [data-down]. */
-const countdown = (end, now) =>
-  `<div class="spark-clock" role="timer" data-down data-end="${end}">${clock(Math.max(0, end - now))}</div>`;
+/** "I'll start X within N minutes", as HTML. */
+const sparkLine = ({ title, windowMin }) =>
+  `I'll start <b>${esc(title)}</b> within <b>${fmtSpan(Sparks.seconds(windowMin))}</b>.`;
 
-function runningCard(x, now) {
-  const end = Sparks.endOf(x);
-  const bar =
-    `<m3e-linear-progress-indicator class="bar" variant="wavy" aria-hidden="true" data-bar data-start="${x.startedAt}"` +
-    ` data-end="${end}" value="${(((now - x.startedAt) / (end - x.startedAt)) * 100).toFixed(1)}"></m3e-linear-progress-indicator>`;
-  const [note, buttons] = x.startedAt
-    ? [
-        `Keep at it for ${x.blockMin} minutes. You can turn the screen off.`,
-        act('outlined big', 'spark-stop', x, 'I stopped'),
-      ]
-    : [
-        `Start before the time runs out, then keep at it for ${x.blockMin} minutes.`,
-        (Sparks.canCancel(x, now) ? act('text', 'spark-cancel', x, 'Cancel') : '') +
-          act('filled big', 'spark-start', x, 'Start now', 'play_arrow'),
-      ];
-  return `<article class="card spark ${x.startedAt ? '' : 'waiting'}" data-id="${x.id}">
-      <span class="title">${esc(x.title)}</span>
-      ${countdown(end, now)}
-      ${x.startedAt ? bar : ''}
-      <div class="meta">${note}</div>
+/** Time left and a bar whose plain part, the time left, shrinks towards the stop on the left (dir) while the used time grows in as a wave: updateClocks in session-actions.js updates every [data-down], moveCountdowns every [data-count]. */
+const time = (x, now) =>
+  `<div class="spark-clock" role="timer" data-down data-end="${Sparks.endOf(x)}">${clock(Math.max(0, Sparks.endOf(x) - now))}</div>`;
+const bar = (x, now) =>
+  `<m3e-linear-progress-indicator class="bar" variant="wavy" dir="rtl" aria-hidden="true" data-count data-start="${x.createdAt}"` +
+  ` data-end="${Sparks.endOf(x)}" value="${(((now - x.createdAt) / (Sparks.endOf(x) - x.createdAt)) * 100).toFixed(1)}"></m3e-linear-progress-indicator>`;
+
+const started = (x) => act('filled big', 'spark-start', x, 'I started', 'check');
+/** Goes away by itself when cancelling is no longer free. */
+const cancel = (x, now) =>
+  Sparks.canCancel(x, now)
+    ? button('text', `data-act="spark-cancel" data-ref="${x.id}" data-until="${Sparks.freeUntil(x)}"`, 'Cancel bet')
+    : '';
+
+/** The countdown on the whole screen, laid out like the result of a bet. */
+export const countdownScreen = (x, now) =>
+  `<div class="result-b"><p>${sparkLine(x)}</p>${time(x, now)}<p>${stakes(x.bet)}</p></div>
+    <div class="result-f">${bar(x, now)}${started(x)}
+      <div class="going-more">${cancel(x, now)}${button('text', 'data-act="hide"', 'Hide')}</div></div>`;
+
+/** The same on the tab, for when the big one is hidden. */
+const runningCard = (x, now) =>
+  `<article class="card spark waiting" data-id="${x.id}">
+      <div>${sparkLine(x)}</div>
+      ${time(x, now)}${bar(x, now)}
       <div class="stake"><span class="p-badge for">${pct(x.bet.p)}</span><span>${stakes(x.bet)}</span></div>
-      <div class="actions">${buttons}</div></article>`;
-}
+      <div class="actions">${act('text', 'spark-open', x, 'Full screen')}${started(x)}</div></article>`;
 
-/** What to do after the last one: the next, or a smaller one that makes up for a loss. */
+/** A second try after a loss, or a new one. */
 function nextCard(state, now) {
-  const lost = Sparks.comeback(state, now),
-    last = Sparks.last(state);
+  const lost = Sparks.comeback(state, now);
   if (lost)
-    return `<article class="card spark"><span class="title">Try ${Sparks.SMALL} minutes?</span>
-      <div class="meta">“${esc(lost.title)}” didn't work out. A smaller spark pays 50% more.</div>
+    return `<article class="card spark"><span class="title">Try again?</span>
+      <div class="meta">You didn't start “${esc(lost.title)}”. A second try pays 50% more.</div>
       <div class="actions">${act('text', 'spark-new', null, 'Something else')}${act('filled big', 'spark-comeback', lost, 'Try again', 'bolt')}</div></article>`;
-  const row = Sparks.chainMin(state, now);
-  if (last && last.status === 'won' && row)
-    return `<article class="card spark"><span class="title">${row >= Sparks.BREAK_AFTER ? 'Time for a break' : 'Keep going?'}</span>
-      <div class="meta">${fmtDur(row)} of sparks in a row.${row >= Sparks.BREAK_AFTER ? ' Rest a little before the next one.' : ''}</div>
-      <div class="actions">${act('text', 'spark-new', null, 'Something else')}${act('filled big', 'spark-next', last, 'Next spark', 'bolt')}</div></article>`;
-  return `<div class="empty">${spot('bolt-fill')}<p><b>Bet on starting.</b><br>Pick one thing, start within minutes and keep at it for a short while. You don't have to finish.</p>
+  return `<div class="empty">${spot('bolt-fill')}<p><b>Bet on starting.</b><br>Pick one thing and start it before the countdown ends. Starting is all it takes to win.</p>
       ${act('filled big', 'spark-new', null, 'New spark', 'bolt')}</div>`;
 }
 
@@ -63,7 +61,7 @@ function fromBets(state) {
   return `<h2>Start one of your bets</h2><div class="examples">${rows.join('')}</div>`;
 }
 
-const REASON = { done: 'Done', late: "Didn't start in time", stopped: 'Stopped early' };
+const REASON = { done: 'Started', late: 'Too late', stopped: 'Stopped early' };
 
 function today(state, now) {
   const list = state.sparks
@@ -71,11 +69,10 @@ function today(state, now) {
     .reverse();
   if (!list.length) return '';
   const won = list.filter((x) => x.status === 'won');
-  const min = won.reduce((s, x) => s + x.blockMin, 0);
   const row = (x) =>
-    `<li><span>${icon(x.status === 'won' ? 'check' : 'close')}${esc(x.title)} <small>${REASON[x.reason]} · ${x.blockMin}m</small></span>
+    `<li><span>${icon(x.status === 'won' ? 'check' : 'close')}${esc(x.title)} <small>${REASON[x.reason]} · ${fmtSpan(Sparks.seconds(x.windowMin), true)}</small></span>
       <span class="${x.status === 'won' ? 'win' : 'loss'}">${signed(x.eloDelta)}</span></li>`;
-  return `<h2>Today <span class="count">${won.length} won · ${fmtDur(min)}</span></h2>
+  return `<h2>Today <span class="count">${won.length} won</span></h2>
     <article class="card"><ul class="sparklist">${list.map(row).join('')}</ul></article>`;
 }
 

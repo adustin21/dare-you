@@ -9,10 +9,10 @@ import { reanalyze, refreshCards } from './composer.js';
 import { askDuration } from './deadline-picker.js';
 import { askChoice, askConfirm } from './dialogs.js';
 import { $$, toast } from './dom.js';
-import { resultOpen } from './motion.js';
+import { moveCountdowns, resultOpen } from './motion.js';
 import { commit, setTab } from './render.js';
 import { canSettleUp, settleUp } from './settle-up.js';
-import { showSpark } from './spark-actions.js';
+import { closeCountdown, showSpark } from './spark-actions.js';
 import { state, ui } from './state.js';
 
 // ---------- the button ----------
@@ -50,6 +50,7 @@ export function onSessionButton() {
 }
 
 // ---------- time passes ----------
+const LAST_MS = 10000; // the end of a countdown looks urgent
 let missed = []; // ran out while a result was open: the sheet asks at the next check
 
 /** Settle what ran out. Runs every 15 seconds, and at once when a countdown reaches zero. */
@@ -76,7 +77,7 @@ export function checkDeadlines() {
   if (abstains.due.length && !due.length) toast(`“${abstains.due[0].title}”: still clean?`, 4000);
   if (abstains.ended.length) toast(`No answer on “${abstains.ended[0].title}”, so I win that one.`, 4000);
   for (const x of sparks.settled) {
-    if (canSettleUp()) showSpark(x);
+    if (closeCountdown() || canSettleUp()) showSpark(x);
     else toast(x.status === 'won' ? `Spark won: “${x.title}”.` : `Spark lost: you didn't start “${x.title}”.`, 4000);
   }
   if (changed || sparks.changed || abstains.changed) commit();
@@ -93,12 +94,18 @@ export function updateClocks() {
   for (const n of $$('[data-left]')) {
     n.textContent = fmtLeft(+n.dataset.end - now) + (n.closest('#session-pill') ? '' : ' left');
   }
-  for (const n of $$('[data-down]')) n.textContent = clock(Math.max(0, +n.dataset.end - now));
+  for (const n of $$('[data-down]')) {
+    const left = Math.max(0, +n.dataset.end - now);
+    n.textContent = clock(left);
+    n.classList.toggle('last', left <= LAST_MS);
+  }
+  moveCountdowns();
   for (const n of $$('[data-bar]')) {
     const start = +n.dataset.start,
       end = +n.dataset.end;
     n.value = Math.min(100, Math.max(0, ((now - start) / (end - start)) * 100));
   }
+  for (const n of $$('[data-until]')) n.hidden = now >= +n.dataset.until;
   for (const n of $$('[data-timer]')) {
     const t = Tasks.byId(state, n.dataset.timer);
     if (t) n.textContent = clock(Elo.total(t, now) * MIN);
