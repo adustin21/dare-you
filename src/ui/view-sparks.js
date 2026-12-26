@@ -28,7 +28,7 @@ const cancel = (x, now) =>
 
 /** The countdown on the whole screen, laid out like the result of a bet. */
 export const countdownScreen = (x, now) =>
-  `<div class="result-b"><p>${sparkLine(x)}</p>${time(x, now)}<p>${stakes(x.bet)}</p></div>
+  `<div class="result-b"><p>${sparkLine(x)}</p>${time(x, now)}<p>${stakes(x.bet, true)}</p></div>
     <div class="result-f">${bar(x, now)}${started(x)}
       <div class="going-more">${cancel(x, now)}${button('text', 'data-act="hide"', 'Hide')}</div></div>`;
 
@@ -37,7 +37,7 @@ const runningCard = (x, now) =>
   `<article class="card spark waiting" data-id="${x.id}">
       <div>${sparkLine(x)}</div>
       ${time(x, now)}${bar(x, now)}
-      <div class="stake"><span class="p-badge for">${pct(x.bet.p)}</span><span>${stakes(x.bet)}</span></div>
+      <div class="stake"><span class="p-badge for">${pct(x.bet.p)}</span><span>${stakes(x.bet, true)}</span></div>
       <div class="actions">${act('text', 'spark-open', x, 'Full screen')}${started(x)}</div></article>`;
 
 /** A second try after a loss, or a new one. */
@@ -64,14 +64,12 @@ function fromBets(state) {
 const REASON = { done: 'Started', late: 'Too late', stopped: 'Stopped early' };
 
 function today(state, now) {
-  const list = state.sparks
-    .filter((x) => x.eloDelta != null && sameDay(new Date(x.resolvedAt), new Date(now)))
-    .reverse();
+  const list = state.sparks.filter((x) => x.delta != null && sameDay(new Date(x.resolvedAt), new Date(now))).reverse();
   if (!list.length) return '';
   const won = list.filter((x) => x.status === 'won');
   const row = (x) =>
-    `<li><span>${icon(x.status === 'won' ? 'check' : 'close')}${esc(x.title)} <small>${REASON[x.reason]} · ${fmtSpan(Sparks.seconds(x.windowMin), true)}</small></span>
-      <span class="${x.status === 'won' ? 'win' : 'loss'}">${signed(x.eloDelta)}</span></li>`;
+    `<li><span>${icon(x.status === 'won' ? 'check' : 'close')}${esc(x.title)} <small>${REASON[x.reason]} · ${fmtSpan(Sparks.seconds(x.windowMin), true)}${x.surprise > 1 ? ` · surprise ×${x.surprise}` : ''}</small></span>
+      <span class="${x.status === 'won' ? 'win' : 'loss'}">${signed(x.delta)}</span></li>`;
   return `<h2>Today <span class="count">${won.length} won</span></h2>
     <article class="card"><ul class="sparklist">${list.map(row).join('')}</ul></article>`;
 }

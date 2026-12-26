@@ -1,17 +1,21 @@
 /* Abstain bets: "I won't do X until...", checked in segments. */
-import { expect, test } from 'vitest';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import * as Abstain from '../src/logic/abstain.js';
 import * as Analyze from '../src/logic/analyze.js';
 import * as Dates from '../src/logic/dates.js';
-import * as Model from '../src/logic/model.js';
 import * as Parser from '../src/logic/parser.js';
 import * as Stakes from '../src/logic/stakes.js';
+import { player } from './player.js';
+
+let n = 0; // different every time, for the ids, but never a surprise
+beforeEach(() => vi.spyOn(Math, 'random').mockImplementation(() => 0.5 + (n++ % 1000) / 2500));
+afterEach(() => vi.restoreAllMocks());
 
 const H = 3600000;
 const NOW = new Date(2026, 11, 22, 10, 0); // Tuesday
 const T0 = NOW.getTime();
 const at = (days, h, m) => Dates.at(Dates.addDays(NOW, days), h, m).getTime();
-const read = (text, opts) => Parser.parseMany(text, NOW, Model.fresh().tree, opts || {}).drafts[0];
+const read = (text, opts) => Parser.parseMany(text, NOW, player().tree, opts || {}).drafts[0];
 const place = (s, hours, title = "Don't smoke", now = T0) =>
   Abstain.create(s, { title, habit: Abstain.habit('smoke'), start: now, end: now + hours * H }, now);
 
@@ -42,7 +46,7 @@ test('a later day on its own is the whole day, "until" a day starts now', () => 
 
 // a start: "after", "from"
 const finalize = (text, now = NOW, choices = {}) => {
-  const s = Model.fresh();
+  const s = player();
   return Analyze.finalize(Analyze.analyzeLocal(text, s, { now }).drafts[0], choices, s, now);
 };
 const clockAt = (h, m = 0) => Dates.at(NOW, h, m);
@@ -127,7 +131,7 @@ test('the chip turns it back into a normal task', () => {
 });
 
 test('needs a period, not a category or a session', () => {
-  const s = Model.fresh();
+  const s = player();
   s.sessions.push({ id: 's', start: T0, plannedMin: 60, end: null });
   const [d] = Analyze.analyzeLocal("I won't smoke", s, { now: NOW }).drafts;
   expect(Analyze.finalize(d, {}, s, NOW).missing).toEqual(['period']);
@@ -153,47 +157,61 @@ test.each([
 });
 
 test('odds follow the slips of this habit', () => {
-  const s = Model.fresh();
-  const b = Abstain.offer(s, { habit: 'smok', start: T0, end: T0 + 2 * H });
+  const s = player();
+  const b = Abstain.offer(s, { habit: 'smok', start: T0, end: T0 + 2 * H }).bet;
   expect(b.p).toBeCloseTo(Math.exp(-1 / 24));
   expect(b.pAll).toBeCloseTo(Math.exp(-2 / 24));
   const a = place(s, 2);
   Abstain.slip(s, a, T0 + H / 2);
-  const worse = Abstain.offer(s, { habit: a.habit, start: T0, end: T0 + 2 * H });
+  const worse = Abstain.offer(s, { habit: a.habit, start: T0, end: T0 + 2 * H }).bet;
   expect(worse.p).toBeCloseTo(Math.exp(-2 / 24));
-  expect(Abstain.offer(s, { habit: 'other', start: T0, end: T0 + 2 * H }).p).toBeCloseTo(b.p);
+  expect(Abstain.offer(s, { habit: 'other', start: T0, end: T0 + 2 * H }).bet.p).toBeCloseTo(b.p);
 });
 
 // ---------- settling ----------
-test('clean segments pay more in a row, and a clean period adds a bonus', () => {
-  const s = Model.fresh(),
+test('the stake is split evenly, and each clean part pays its share', () => {
+  const s = player(),
     a = place(s, 3);
-  const base = a.bet.win;
+  expect([a.bet.stake, a.bet.lose]).toEqual([36, 12]);
+  expect(a.bet.most).toBe(Math.round(36 * (Stakes.multiplier(s, a.bet.p) - 1)));
+  expect(Stakes.locked(s)).toBe(36);
   Abstain.clean(s, a, T0 + H);
-  expect(a.segs[0].delta).toBeCloseTo(base);
-  Abstain.clean(s, a, T0 + 2 * H);
-  expect(a.segs[1].delta).toBeCloseTo(base * 1.25);
-  Abstain.clean(s, a, T0 + 3 * H);
+  expect(a.segs[0].delta).toBeCloseTo(a.bet.most / 3);
+  expect(Stakes.locked(s)).toBe(24);
+  Abstain.clean(s, a, T0 + 3 * H, true);
   expect(a.status).toBe('won');
-  expect(a.eloDelta).toBeCloseTo(base * (1 + 1.25 + 1.5) + a.bet.bonus);
-  expect(s.user.elo).toBeCloseTo(1200 + a.eloDelta);
+  expect(a.delta).toBeCloseTo(a.bet.most);
+  expect(s.user.coins).toBeCloseTo(1200 + a.bet.most);
+  expect([Stakes.locked(s), s.user.streak]).toEqual([0, 1]);
   expect(s.user.games).toBeCloseTo(1);
 });
 
-test('a slip costs one segment and halves the row', () => {
-  const s = Model.fresh(),
+test('a slip costs one share, and the bet goes on', () => {
+  const s = player(),
     a = place(s, 6);
-  for (const i of [1, 2, 3]) Abstain.clean(s, a, T0 + i * H);
-  expect(a.run).toBe(3);
-  const before = s.user.elo;
-  Abstain.slip(s, a, T0 + 3.5 * H);
-  expect(s.user.elo).toBeCloseTo(before - a.bet.lose);
-  expect([a.run, a.status]).toEqual([1, 'open']);
-  expect(() => Abstain.slip(s, a, T0 + 3.6 * H)).toThrow(); // this hour is already lost
+  const free = Stakes.balance(s);
+  Abstain.slip(s, a, T0 + H / 2);
+  expect(s.user.coins).toBe(1200 - 6);
+  expect(Stakes.balance(s)).toBe(free); // these coins had already left it
+  expect(a.status).toBe('open');
+  expect(() => Abstain.slip(s, a, T0 + 0.6 * H)).toThrow(); // this hour is already lost
+});
+
+test('a surprise counts all the winnings again, but only without a slip', () => {
+  const s = player(),
+    a = place(s, 2);
+  Math.random.mockReturnValue(0.1);
+  Abstain.clean(s, a, T0 + 2 * H, true);
+  expect([a.surprise, Math.round(a.delta)]).toEqual([2, 2 * a.bet.most]);
+  const b = place(s, 2, 'Later', T0 + 3 * H);
+  Abstain.slip(s, b, T0 + 3.5 * H);
+  Abstain.clean(s, b, T0 + 5 * H);
+  expect(b.surprise).toBe(1);
+  expect(b.delta).toBeCloseTo(b.bet.win - b.bet.lose);
 });
 
 test('several segments can be answered at once, but not before they end', () => {
-  const s = Model.fresh(),
+  const s = player(),
     a = place(s, 4);
   expect(() => Abstain.clean(s, a, T0 + H / 2)).toThrow();
   expect(Abstain.due(a, T0 + 3 * H).length).toBe(3);
@@ -202,14 +220,14 @@ test('several segments can be answered at once, but not before they end', () => 
 });
 
 test('a waiting segment is answered before the running one', () => {
-  const s = Model.fresh(),
+  const s = player(),
     a = place(s, 3);
   Abstain.slip(s, a, T0 + 1.5 * H);
   expect(a.segs.map((x) => x.status)).toEqual(['slip', 'open', 'open']);
 });
 
 test('no answer for a day is a slip, but teaches nothing about the habit', () => {
-  const s = Model.fresh(),
+  const s = player(),
     a = place(s, 2);
   const p = a.bet.p;
   expect(Abstain.tick(s, T0 + H).due).toEqual([a]);
@@ -219,50 +237,24 @@ test('no answer for a day is a slip, but teaches nothing about the habit', () =>
   const { ended } = Abstain.tick(s, T0 + 60 * H);
   expect(ended).toEqual([a]);
   expect(a.status).toBe('lost');
-  expect(Abstain.offer(s, { habit: a.habit, start: T0, end: T0 + 2 * H }).p).toBeCloseTo(p);
+  expect(Abstain.offer(s, { habit: a.habit, start: T0, end: T0 + 2 * H }).bet.p).toBeCloseTo(p);
 });
 
 test('giving up costs one segment, cancelling is free at first', () => {
-  const s = Model.fresh(),
+  const s = player(),
     a = place(s, 4);
   Abstain.end(s, a, T0 + 6 * 60000);
   expect([a.status, a.segs.map((x) => x.status)]).toEqual(['lost', ['slip', 'void', 'void', 'void']]);
-  expect(s.user.elo).toBeCloseTo(1200 - a.bet.lose);
+  expect(s.user.coins).toBeCloseTo(1200 - a.bet.lose);
+  expect(Stakes.locked(s)).toBe(0);
   const b = place(s, 4);
   Abstain.cancel(s, b, T0 + 60000);
   expect(b.status).toBe('cancelled');
   expect(() => Abstain.cancel(s, place(s, 4), T0 + 6 * 60000)).toThrow();
 });
 
-test('a promise that takes no effort earns almost nothing', () => {
-  const s = Model.fresh();
-  for (let i = 0; i < 30; i++) {
-    const now = T0 + i * 168 * H,
-      a = place(s, 168, "Don't skydive", now);
-    Abstain.clean(s, a, now + 168 * H, true);
-  }
-  const a = place(s, 168, "Don't skydive", T0 + 9000 * H);
-  Abstain.clean(s, a, T0 + 9168 * H, true);
-  expect(a.eloDelta).toBeLessThan(3); // for a whole week
-});
-
-test('the bonus for a clean period follows the odds', () => {
-  expect(Stakes.cleanBonus(60, 0.92)).toBeCloseTo(9.6);
-  expect(Stakes.cleanBonus(60, 0.7)).toBeCloseTo(36);
-  expect(Stakes.cleanBonus(60, 0.1)).toBeCloseTo(45); // capped
-  expect(Stakes.cleanBonus(60, 0.999)).toBeLessThan(0.2);
-});
-
-test('one slip loses the bonus', () => {
-  const s = Model.fresh(),
-    a = place(s, 2);
-  Abstain.slip(s, a, T0 + 1000);
-  Abstain.clean(s, a, T0 + 2 * H);
-  expect(a.eloDelta).toBeCloseTo(a.bet.win - a.bet.lose);
-});
-
 test('the same habit cannot be bet on twice at the same time', () => {
-  const s = Model.fresh(),
+  const s = player(),
     a = place(s, 2);
   expect(() => place(s, 1)).toThrow();
   Abstain.slip(s, a, T0 + 1000);
@@ -271,13 +263,13 @@ test('the same habit cannot be bet on twice at the same time', () => {
 });
 
 test('a comeback pays more and leaves the record of the habit alone', () => {
-  const s = Model.fresh(),
+  const s = player(),
     a = place(s, 2);
   Abstain.slip(s, a, T0 + 1000);
-  const p = Abstain.offer(s, { habit: a.habit, start: T0, end: T0 + H }).p;
+  const p = Abstain.offer(s, { habit: a.habit, start: T0, end: T0 + H }).bet.p;
   const c = Abstain.comeback(s, a, T0 + 2000);
   expect(c.end - c.start).toBe(H / 2);
   Abstain.clean(s, c, c.end);
   expect(c.status).toBe('won');
-  expect(Abstain.offer(s, { habit: a.habit, start: T0, end: T0 + H }).p).toBeCloseTo(p);
+  expect(Abstain.offer(s, { habit: a.habit, start: T0, end: T0 + H }).bet.p).toBeCloseTo(p);
 });

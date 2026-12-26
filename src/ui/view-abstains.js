@@ -1,27 +1,23 @@
 /* Abstain bets on the Bets and History tabs. State in, HTML out. */
 import * as Abstain from '../logic/abstain.js';
 import { fmtLeft, fmtWhen } from '../logic/dates.js';
-import * as Stakes from '../logic/stakes.js';
-import { button, dots, esc, pct, side, signed } from './html.js';
+import { button, coins, dots, esc, pct, side, signed, stakes } from './html.js';
 import { icon } from './icons.js';
 
 const act = (cls, name, a, label) => button(cls, `data-act="${name}" data-ref="${a.id}"`, label);
 
 /** b: a bet from Abstain.offer. */
-export const abstainStakes = (b) =>
-  `clean to the end <b class="win">${signed(b.most)}</b> · ${b.n > 1 ? 'each' : 'a'} slip <b class="loss">${signed(-b.lose)}</b>`;
+export const abstainStakes = (b, placed) =>
+  stakes({ stake: b.stake, win: b.most }, placed) + (b.n > 1 && b.stake ? ` · each slip costs ${coins(b.lose)}` : '');
 
 function card(a, now) {
   const waiting = Abstain.due(a, now),
     next = a.segs.find((s) => s.status === 'open' && s.end > now),
     started = a.start <= now,
     done = Abstain.cleanCount(a);
-  const bonus = a.bet.bonus >= 0.5 && a.segs.every((s) => s.status === 'open' || s.status === 'clean');
   const facts = dots([
     started ? `until ${esc(fmtWhen(a.end, now))}` : `starts ${esc(fmtWhen(a.start, now))}`,
     a.segs.length > 1 && `${done} of ${a.segs.length} clean`,
-    a.run > 1 && `${a.run} in a row`,
-    a.segs.length > 1 && bonus && `${signed(a.bet.bonus)} bonus without a slip`,
   ]);
   const check =
     next && started
@@ -49,7 +45,7 @@ function card(a, now) {
         <button type="button" class="icon-btn" data-act="abs-menu" data-ref="${a.id}" aria-label="More for ${esc(a.title)}">${icon('more_vert')}</button></div>
       <div class="meta">${facts}</div>
       <div class="stake"><span class="p-badge ${side(a.bet.pAll)}" title="My odds for the whole time">${pct(a.bet.pAll)}</span>
-        <span>${a.segs.length > 1 ? `clean <b class="win">${signed(a.bet.win * Stakes.runFactor(a.run))}</b> · slip <b class="loss">${signed(-a.bet.lose)}</b>` : abstainStakes(a.bet)}</span></div>
+        <span>${abstainStakes(a.bet, true)}</span></div>
       ${status}
       ${buttons ? `<div class="act-row">${buttons}</div>` : ''}</article>`;
 }
@@ -69,9 +65,10 @@ export const settledAbstains = (state, now) =>
     .map((a) => ({
       at: a.resolvedAt,
       html: `<article class="card"><div class="row"><span class="title">${esc(a.title)}</span>
-          <span class="${a.eloDelta >= 0 ? 'win' : 'loss'}">${signed(a.eloDelta)}</span></div>
+          <span class="${a.delta >= 0 ? 'win' : 'loss'}">${signed(a.delta)}</span></div>
         <div class="meta">${dots([
           a.reason === 'gave up' && 'Gave up',
+          a.surprise > 1 && `surprise ×${a.surprise}`,
           `${Abstain.cleanCount(a)} of ${a.segs.length} clean`,
           `I gave you ${pct(a.bet.pAll)}`,
           esc(fmtWhen(a.resolvedAt, now)),

@@ -4,6 +4,7 @@
  * barely tinted surfaces, brighter text and one loud accent (tone 70), from the same tonal palettes.
  * --dy-*: ours. Win is a gold harmonised with the seed, for the moment you win; a loss uses odds-against.
  * The odds use the scheme's medium-contrast containers: loud on purpose, for my odds only.
+ * bronze / silver / gold: the metal of your coins. card-*: the star cards, a night sky in both themes.
  * success / info are custom colours harmonised with the seed (green #2a9d6f, blue #3a6ea5).
  */
 :root {
@@ -54,6 +55,14 @@
   --dy-color-on-odds-against: #ffffff;
   --dy-color-odds-for: #006e29;
   --dy-color-on-odds-for: #ffffff;
+  --dy-color-bronze: #c77b43;
+  --dy-color-silver: #aab4c0;
+  --dy-color-gold: #f0b429;
+  --dy-color-card: #1b1d24;
+  --dy-color-card-sky: #0e0f13;
+  --dy-color-card-star: #f4f5f7;
+  --dy-color-card-soft: #a3a9b6;
+  --dy-color-card-accent: #c3ff3a;
 
   --md-ref-typeface: Roboto, system-ui, -apple-system, 'Segoe UI', 'Noto Sans', sans-serif;
   --md-sys-typescale-display-small-emphasized: 500 36px/44px var(--md-ref-typeface);

@@ -1,4 +1,4 @@
-/* Saving under the new key, and what happens to data from older versions. */
+/* Saving under this version's own key. */
 import { beforeEach, expect, test } from 'vitest';
 import * as Model from '../src/logic/model.js';
 import * as Store from '../src/logic/store.js';
@@ -13,34 +13,27 @@ beforeEach(() => {
     },
   };
 });
-const version3 = (elo) => {
-  const s = Model.fresh();
-  s.version = 3;
-  s.user.elo = elo;
-  delete s.sparks;
-  delete s.abstains;
-  return JSON.stringify(s);
-};
 
-test('version 3 data is taken over and stays untouched as a backup', () => {
-  const old = version3(1321);
-  kept['dareyou.v1'] = old;
+test('what is saved is loaded again', () => {
+  const s = Model.fresh();
+  s.user.coins = 1400;
+  Store.save(s);
+  expect(Object.keys(kept)).toEqual(['dareyou.v5']);
+  expect(Store.load().user.coins).toBe(1400);
+});
+
+test('older data is neither read nor touched', () => {
+  const old = JSON.stringify({ ...Model.fresh(), version: 4 });
+  kept['dareyou.v4'] = old;
   const s = Store.load();
-  expect([s.version, s.user.elo, s.sparks, s.abstains]).toEqual([4, 1321, [], []]);
-  s.user.elo = 1400;
+  expect(s.user.coins).toBe(Model.fresh().user.coins);
   Store.save(s);
-  expect(kept['dareyou.v1']).toBe(old);
-  expect(Store.load().user.elo).toBe(1400);
+  expect(kept['dareyou.v4']).toBe(old);
 });
 
-test('an old tab that saves later does not touch the new data', () => {
+test('an import must come from this version', () => {
   const s = Model.fresh();
-  s.user.elo = 1400;
-  Store.save(s);
-  kept['dareyou.v1'] = version3(900);
-  expect(Store.load().user.elo).toBe(1400);
-});
-
-test('exports of version 3 can still be imported', () => {
-  expect(Store.importJSON(version3(1111)).sparks).toEqual([]);
+  expect(Store.importJSON(Store.exportJSON(s))).toEqual(s);
+  expect(() => Store.importJSON(JSON.stringify({ ...s, version: 4 }))).toThrow('another version');
+  expect(() => Store.importJSON('{}')).toThrow('Not a Dare You export');
 });

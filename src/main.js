@@ -2,16 +2,19 @@
 import '@m3e/web/button';
 import '@m3e/web/button-group';
 import '@m3e/web/progress-indicator';
+import '@m3e/web/switch';
 import * as Session from './logic/session.js';
 import * as Abstain from './logic/abstain.js';
 import * as Sparks from './logic/sparks.js';
 import { abstainActions } from './ui/abstain-actions.js';
+import { cardActions } from './ui/card-actions.js';
 import { openCountdown, sparkActions } from './ui/spark-actions.js';
 import { onBetAction } from './ui/bet-actions.js';
-import { addRootCategory, openCategory } from './ui/category-actions.js';
+import { addRootCategory, openCategory, openTreeHelp } from './ui/category-actions.js';
 import { renderComposer, setText, watchComposer } from './ui/composer.js';
-import { chooseImport, exportData, resetData, watchData } from './ui/data-actions.js';
+import { chooseImport, exportData, resetData, toggleSurprise, watchData } from './ui/data-actions.js';
 import { $, $$, el } from './ui/dom.js';
+import { coinStack } from './ui/graphics.js';
 import { readPath } from './ui/html.js';
 import { icon } from './ui/icons.js';
 import { watchLayout } from './ui/layout.js';
@@ -29,12 +32,15 @@ const pageActions = {
   },
   'node-menu': (b) => openCategory(readPath(b.dataset.path)),
   'add-root': addRootCategory,
+  'tree-help': openTreeHelp,
   wizard,
   export: exportData,
   import: chooseImport,
   reset: resetData,
+  surprise: toggleSurprise,
   ...sparkActions,
   ...abstainActions,
+  ...cardActions,
 };
 
 function onMainClick(ev) {
@@ -55,6 +61,7 @@ function onToggle({ target: d }) {
 
 function drawIcons() {
   el.clear.innerHTML = icon('close');
+  el.coin.innerHTML = coinStack;
   for (const b of $$('.tabs button')) {
     const name = b.dataset.icon,
       filled = name === 'history' ? name : name + '-fill';

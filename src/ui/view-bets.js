@@ -20,7 +20,6 @@ const EXAMPLES = [
 ];
 
 const isOpen = (t) => t.status === 'open';
-const betOf = (t) => ({ p: t.bet.p, win: Elo.winOf(t.bet), lose: Elo.lossOf(t.bet) });
 
 // ---------- pieces ----------
 /** Counts down by itself: updateClocks in session-actions.js updates every [data-left]. */
@@ -42,7 +41,7 @@ function splitLabel(state, t) {
   return steps.some(isOpen) ? 'Edit steps' : steps.length ? 'Add steps' : 'Split';
 }
 
-const result = (t) => `<span class="${t.status === 'won' ? 'win' : 'loss'}">${signed(t.eloDelta)}</span>`;
+const result = (t) => `<span class="${t.status === 'won' ? 'win' : 'loss'}">${signed(t.delta)}</span>`;
 const settledTitle = (t) => `<span>${icon(t.status === 'won' ? 'check' : 'close')}${esc(t.title)}</span>${result(t)}`;
 
 /** Steps done, or without steps the time that has passed. It makes waves while the timer runs. */
@@ -87,7 +86,7 @@ function openCard(state, t, now, stepsHTML) {
       <div class="card-h"><span class="title">${esc(t.title)}</span>
         <button type="button" class="icon-btn" data-act="menu" data-id="${t.id}" aria-label="More for ${esc(t.title)}">${icon('more_vert')}</button></div>
       <div class="meta">${facts}</div>
-      <div class="stake">${badge}<span>${stakes(betOf(t))}</span></div>
+      <div class="stake">${badge}<span>${stakes(t.bet, true)}</span></div>
       ${status}
       <div class="act-row">${buttons}</div>${stepsHTML}</article>`;
 }
@@ -117,7 +116,7 @@ function stepRow(state, t, now, view, inner) {
   const parentEnd = parent && isOpen(parent) ? Session.taskEnd(state, parent) : null;
   const sub = due
     ? "Time's up. Did you make it?"
-    : dots([t.estimateMin && fmtDur(t.estimateMin), short(betOf(t)), end !== parentEnd && leftSpan(end, now)]);
+    : dots([t.estimateMin && fmtDur(t.estimateMin), short(t.bet), end !== parentEnd && leftSpan(end, now)]);
   const tick = due
     ? ''
     : `<button type="button" class="icon-btn tick" data-act="done" data-id="${t.id}"` +

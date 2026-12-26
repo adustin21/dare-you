@@ -1,8 +1,10 @@
 /* What you are typing: highlights in the input and one card per task found. State in, HTML out. */
 import * as Dates from '../logic/dates.js';
 import * as Session from '../logic/session.js';
+import * as Stakes from '../logic/stakes.js';
 import * as Tree from '../logic/tree.js';
-import { button, chance, choiceBar, dots, esc, odds, pathAttr, pathHTML, pct, short, signed } from './html.js';
+import { button, chance, choiceBar, coins, dots, esc, odds, pathAttr, pathHTML, pct, short, signed } from './html.js';
+import { coinStack } from './graphics.js';
 import { abstainStakes } from './view-abstains.js';
 import { icon } from './icons.js';
 
@@ -183,6 +185,12 @@ function deadline(e, i, open, state, now) {
   };
 }
 
+/** How much you stake. On the house there is nothing to choose. */
+const stakeChip = (e, i) =>
+  e.bet && e.bet.stake
+    ? draftChip('chip', 'stake', i, `${coinStack}${coins(e.bet.stake)} at stake${icon('edit')}`)
+    : '';
+
 // ---------- my bet on a draft ----------
 function timeText(x) {
   if (x.need == null) return "I don't know how long this takes, so time isn't part of my odds.";
@@ -200,9 +208,10 @@ function whyText(b, estimateMin) {
     x.progress ? `${pct(x.progress)} done already makes it easier.` : '',
     x.stuck ? 'Trying again without progress makes it harder.' : '',
   ].join(' ');
-  const warning = b.p < 0.5 ? 'Below 50% you risk more than you can win: I warned you.' : '';
+  const warning =
+    b.p < 0.5 ? 'It pays more because I expect you to lose it, and there is no surprise bonus below 50%.' : '';
   const bonus = estimateMin
-    ? `Track your time and land within 25% of the estimate: ${signed(b.win * 1.25)} instead of ${signed(b.win)}.`
+    ? `Track your time and land within 25% of the estimate: ${signed(b.win * 1.25)} instead of ${signed(b.win)} on top of your stake.`
     : 'Add an estimate and hit it with the timer to win 25% more.';
   return (
     `<div class="whytext">Based on <b>${esc(Tree.label(x.nodePath))}</b>: ${record}` +
@@ -219,6 +228,8 @@ const NEEDS = {
   clash: "a time that doesn't overlap your other bet on this",
   future: 'a deadline in the future',
   steps: "steps that fit into the task's time",
+  slot: `a free place, ${Stakes.MAX_OPEN} open bets is the limit`,
+  coins: 'enough coins, so finish an open bet first',
 };
 
 function betBox(e, i, whyOpen) {
@@ -273,14 +284,14 @@ function abstainCard(e, i, ui, now) {
     ? odds(
         b,
         '',
-        `<div class="whytext">${parts}${b.n > 1 ? 'A slip costs one part, and the bet goes on.' : ''}</div>`,
+        `<div class="whytext">${parts}${b.n > 1 ? 'After a slip the bet goes on.' : ''}</div>`,
         abstainStakes(b),
       )
     : betBox(e, i);
   return `<article class="draft ${e.ready ? '' : 'needs'}">
         <div class="row"><span class="title">${esc(e.title)}</span>
           <button type="button" class="icon-btn" data-act="dismiss" data-i="${i}" aria-label="Remove">${icon('close')}</button></div>
-        <div class="chips">${chip}</div>
+        <div class="chips">${chip}${stakeChip(e, i)}</div>
         ${!e.ready || ui.dlOpen[i] ? askPanel('For how long?', options) : ''}
         ${box}
         <div class="actions">${button('filled big', `data-act="place" data-i="${i}" ${off(!e.ready)}`, 'Take the bet')}</div>
@@ -295,7 +306,7 @@ function draftCard(e, i, state, ui, now) {
   return `<article class="draft ${e.ready ? '' : 'needs'}">
         <div class="row"><span class="title">${esc(e.title)}</span>
           <button type="button" class="icon-btn" data-act="dismiss" data-i="${i}" aria-label="Remove">${icon('close')}</button></div>
-        <div class="chips">${categoryChip(e, i)}${est.chip}${dl.chip}</div>
+        <div class="chips">${categoryChip(e, i)}${est.chip}${dl.chip}${stakeChip(e, i)}</div>
         ${categoryQuestion(e, i)}${est.panel}${dl.panel}
         ${e.steps ? stepList(e.steps) : ''}
         ${betBox(e, i, ui.why[i])}

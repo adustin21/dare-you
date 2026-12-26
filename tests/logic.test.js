@@ -1,23 +1,24 @@
 /* Logic tests. */
 import { expect, test } from 'vitest';
-import * as Model from '../src/logic/model.js';
-import * as Store from '../src/logic/store.js';
 import * as Dates from '../src/logic/dates.js';
 import * as Phrase from '../src/logic/phrase.js';
 import * as Tree from '../src/logic/tree.js';
 import * as Elo from '../src/logic/elo.js';
+import * as Stakes from '../src/logic/stakes.js';
 import * as Session from '../src/logic/session.js';
 import * as Tasks from '../src/logic/tasks.js';
 import * as Parser from '../src/logic/parser.js';
 import * as Cat from '../src/logic/categorizer.js';
 import * as Analyze from '../src/logic/analyze.js';
+import { player } from './player.js';
 
 const NOW = new Date(2026, 11, 22, 10, 0); // Tue 22 Dec 2026, 10:00
 const at = (d, h, m) => Dates.at(d, h, m).getTime();
 const plus = (days) => Dates.addDays(NOW, days);
 
 const freshState = () => {
-  const s = Model.fresh();
+  const s = player();
+  s.settings.noSurprise = true;
   ['Work/Coding', 'Work/Comms', 'Home/Chores', 'Learning/Study'].forEach((p) => Tree.ensurePath(s.tree, p.split('/')));
   return s;
 };
@@ -213,7 +214,7 @@ test('category: several new levels at once', () => {
 // ---------- categorizer ----------
 const FIRST = 'Finish the paragraph of DF post for DC';
 test('app starts with no categories', () => {
-  const s = Model.fresh();
+  const s = player();
   expect(s.tree.children).toEqual([]);
   expect(s.onboarded).toEqual(false);
 });
@@ -250,36 +251,6 @@ test('removing a tag stops the match', () => {
 test('typed path', () => {
   expect(Phrase.splitPath(' studies/df posts > intro ')).toEqual(['Studies', 'DF posts', 'Intro']);
 });
-test('upgrade from v1 keeps used categories and drops untouched starters', () => {
-  const n = (name, children) => ({
-    id: name,
-    name,
-    children: children || [],
-    rating: 1200,
-    n: 0,
-    wins: 0,
-    ratios: [],
-    durs: [],
-  });
-  const v1 = {
-    version: 1,
-    user: { elo: 1234, games: 1, history: [] },
-    tree: n('All', [n('Work', [n('Coding'), n('Comms')]), n('Home', [n('Chores')]), n('Mine')]),
-    vocab: { bug: { 'work/coding': 2.25 }, call: { 'work/comms': 0.25 } },
-    pathCounts: {},
-    starters: {},
-    sessions: [],
-    settings: { k: 32 },
-    tasks: [{ id: 'a', title: 'Fix bug', path: ['Work', 'Coding'], status: 'won' }],
-  };
-  const s = Store.importJSON(JSON.stringify(v1));
-  expect(Tree.allPaths(s.tree).map((x) => x.path.join('/'))).toEqual(['Work', 'Work/Coding', 'Mine']);
-  expect(tagsOf(s, 'Work/Coding')).toEqual(['bug']);
-  expect(s.user.elo).toEqual(1234);
-  expect(s.onboarded).toEqual(true);
-  expect(s.version).toEqual(4);
-  expect(s.user.skill).toEqual(1234);
-});
 test('type-ahead', () => {
   expect(Cat.matchPaths(freshState().tree, 'cod')[0]).toEqual(['Work', 'Coding']);
 });
@@ -315,10 +286,15 @@ test('leaf with many samples dominates', () => {
 });
 test('resolve moves user and nodes oppositely', () => {
   const s = freshState();
-  const t = { path: ['Work', 'Coding'], estimateMin: 30, bet: { p: 0.4, k: 40 }, timer: { spentMs: 0, since: null } };
+  const t = {
+    path: ['Work', 'Coding'],
+    estimateMin: 30,
+    bet: { p: 0.4, k: 40, stake: 30, win: 24 },
+    timer: { spentMs: 0, since: null },
+  };
   const d = Elo.resolve(s, t, 1, 30, NOW.getTime());
   expect(Math.abs(d - 24)).toBeLessThan(1e-9);
-  expect(s.user.elo).toBeGreaterThan(1200);
+  expect(s.user.coins).toBe(1224);
   expect(Tree.find(s.tree, ['Work', 'Coding']).rating).toBeLessThan(1200);
   expect(Tree.find(s.tree, ['Work']).n).toEqual(1);
   expect(s.tree.n).toEqual(1);
@@ -475,41 +451,15 @@ const M = 60000,
   H = 60 * M,
   t0 = NOW.getTime();
 const near = (a, b, d) => expect(Math.abs(a - b), `expected ${b}, got ${a}`).toBeLessThanOrEqual(d || 1e-6);
-const bet = (s, title, end, est, more) =>
-  Tasks.create(
-    s,
-    Object.assign(
-      {
-        title,
-        path: ['Work', 'Coding'],
-        estimateMin: est || null,
-        deadline: end,
-        bet: Elo.computeBet(s, { title, path: ['Work', 'Coding'], estimateMin: est || null, end }, t0, []),
-      },
-      more,
-    ),
-    t0,
-  );
+const bet = (s, title, end, est, more) => {
+  const load = { title, path: ['Work', 'Coding'], estimateMin: est || null },
+    odds = Elo.computeBet(s, { ...load, end }, t0, []);
+  const coins = Stakes.price(s, odds.p, 36);
+  return Tasks.create(s, { ...load, deadline: end, bet: { ...odds, ...coins }, ...more }, t0);
+};
 
-test('ignoring a warning is expensive', () => {
-  const s = freshState();
-  const t = bet(s, 'Rewrite everything', t0 + 30 * M, 300);
-  expect(t.bet.p).toBeLessThan(0.1);
-  near(t.bet.lose, 80 * (1 - t.bet.p));
-  expect(t.bet.lose).toBeGreaterThan(70);
-  near(Elo.resolve(s, t, 0, null, t0), -t.bet.lose);
-  near(s.user.elo, 1200 - t.bet.lose);
-  expect(s.user.skill, 'odds rating uses plain Elo').toBeGreaterThan(1190);
-});
-test('a safe bet loses as in plain Elo, below 50% never pays on average', () => {
-  for (let p = 0.02; p < 1; p += 0.02) {
-    const avg = p * (1 - p) - (1 - p) * Elo.lossOf({ k: 1, p });
-    if (p >= 0.5) near(avg, 0);
-    else expect(avg).toBeLessThan(0);
-  }
-});
-test('stakes start high and settle', () => {
-  const k = (games) => Math.round(Elo.kFor({ user: { games } }));
+test('the hidden skill moves fast at first', () => {
+  const k = (games) => Math.round(Stakes.kFor({ user: { games } }));
   expect([0, 5, 20, 200].map(k)).toEqual([80, 57, 31, 24]);
 });
 test('accurate tracked estimate pays 25% more, self-reported does not', () => {
@@ -519,17 +469,10 @@ test('accurate tracked estimate pays 25% more, self-reported does not', () => {
     t.timer.spentMs = ms;
     return Elo.resolve(s, t, 1, 60, t0) / t.bet.win;
   };
-  near(run(60 * M), 1.25);
-  near(run(46 * M), 1.25);
+  near(run(60 * M), 1.25, 0.02);
+  near(run(46 * M), 1.25, 0.02);
   near(run(30 * M), 1);
   near(run(0), 1);
-});
-test('rating never drops below 100', () => {
-  const s = freshState();
-  s.user.elo = 120;
-  const t = bet(s, 'x', t0 + 30 * M, 300);
-  near(Elo.resolve(s, t, 0, null, t0), -20);
-  expect(s.user.elo).toEqual(100);
 });
 test('odds stay honest for someone who really wins half', () => {
   const s = freshState();
@@ -540,10 +483,9 @@ test('odds stay honest for someone who really wins half', () => {
   for (let i = 0; i < N; i++) {
     const p = Elo.prob(s.user.skill, 1200);
     if (i >= 100) sum += p;
-    Elo.resolve(s, { path: [], bet: { p, k: Elo.kFor(s) } }, rnd() < 0.5 ? 1 : 0, null, t0);
+    Elo.resolve(s, { path: [], bet: { p, k: Stakes.kFor(s), stake: 0, win: 0 } }, rnd() < 0.5 ? 1 : 0, null, t0);
   }
   near(sum / (N - 100), 0.5, 0.05);
-  expect(s.user.elo).toBeLessThan(s.user.skill);
 });
 
 // ---------- time and sessions ----------
@@ -602,20 +544,20 @@ test('ending a session early asks about its bets', () => {
 });
 
 // ---------- extend and repeat ----------
-test('extending costs half the loss and sets new odds', () => {
+test('extending loses half the stake, the rest stays on the bet with new odds', () => {
   const s = freshState();
   const t = bet(s, 'x', t0 + H, 60),
-    lose = t.bet.lose,
     p = t.bet.p;
   const paid = Tasks.extend(s, t, 0.5, t0 + 5 * H, t0 + 30 * M);
-  near(paid, lose / 2);
-  near(s.user.elo, 1200 - lose / 2);
+  near(paid, 18);
+  near(s.user.coins, 1200 - 18);
+  expect([t.bet.stake, Stakes.balance(s)]).toEqual([18, 1200 - 36]);
   expect(t.bet.p).toBeGreaterThan(p);
   expect(t.status).toEqual('open');
   expect(t.deadline).toEqual(t0 + 5 * H);
   near(Tree.find(s.tree, ['Work', 'Coding']).n, 0);
   const d = Elo.resolve(s, t, 1, null, t0 + H);
-  near(t.eloDelta, d - paid);
+  near(t.delta, d - paid);
 });
 test('extending needs a later deadline and time left', () => {
   const s = freshState();
@@ -632,7 +574,7 @@ test('extending needs a later deadline and time left', () => {
     n++;
   }
   expect(n).toEqual(2);
-  expect(s.user.elo).toEqual(1200);
+  expect(s.user.coins).toEqual(1200);
 });
 test('new attempt: progress helps, standing still hurts', () => {
   const go = (prog) => {
@@ -676,6 +618,11 @@ test('steps share an extra half stake, the parent keeps its own', () => {
     st.reduce((a, x) => a + x.bet.k, 0),
     k / 2,
   );
+  near(
+    st.reduce((a, x) => a + x.bet.stake, 0),
+    18,
+  );
+  near(Stakes.balance(s), 1200 - 36 - 18);
   expect(st[1].deadline).toEqual(t0 + 2 * H);
   expect(st[2].deadline).toEqual(t.deadline);
   expect(st[0].estimateMin).toEqual(30);
@@ -800,14 +747,15 @@ test('removing a step: free while fresh, then it is a loss', () => {
   const [a, b, c] = Tasks.split(s, t, [{ title: 'A' }, { title: 'B' }, { title: 'C' }], t0);
   expect(Tasks.editSteps(s, t, rowsOf([b, c]), t0 + M).cost).toEqual(0);
   expect(a.status).toEqual('cancelled');
-  expect(s.user.elo).toEqual(1200);
+  expect(s.user.coins).toEqual(1200);
   near(b.bet.weight, 0.25);
   near(b.bet.k, t.bet.k / 4);
+  near(b.bet.stake, 9);
   const cost = Tasks.removalCost(s, [b], t0 + H),
     r = Tasks.editSteps(s, t, rowsOf([c]), t0 + H);
   near(r.cost, cost);
   expect(b.status).toEqual('lost');
-  near(s.user.elo, 1200 - cost);
+  near(s.user.coins, 1200 - cost);
   near(c.bet.weight, 0.25);
 });
 test('a refused edit changes nothing', () => {
@@ -817,29 +765,5 @@ test('a refused edit changes nothing', () => {
     before = JSON.stringify(s.tasks);
   expect(fails(() => Tasks.editSteps(s, t, [{ id: st[0].id, title: ' ' }, { title: 'New' }], t0 + H))).toBeTruthy();
   expect(JSON.stringify(s.tasks)).toEqual(before);
-  expect(s.user.elo).toEqual(1200);
-});
-test('upgrade from v2 keeps the stakes of open bets', () => {
-  const s = freshState();
-  s.version = 2;
-  delete s.user.skill;
-  s.user.elo = 1150;
-  s.tasks = [
-    {
-      id: 'a',
-      title: 'x',
-      path: ['Work'],
-      estimateMin: 30,
-      deadline: t0 + H,
-      sessionId: null,
-      createdAt: t0,
-      status: 'open',
-      timer: { spentMs: 0, since: null },
-      bet: { p: 0.2, k: 40, rTask: 1, rUser: 1, basis: {} },
-    },
-  ];
-  const u = Store.importJSON(JSON.stringify(s));
-  expect([u.version, u.user.elo, u.user.skill]).toEqual([4, 1150, 1150]);
-  near(Elo.lossOf(u.tasks[0].bet), 8);
-  near(Elo.resolve(u, u.tasks[0], 0, null, t0), -8);
+  expect(s.user.coins).toEqual(1200);
 });

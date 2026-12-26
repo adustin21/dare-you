@@ -1,6 +1,8 @@
 /* Small HTML builders shared by the views and the dialogs. Escape user text with esc(). */
 import * as Elo from '../logic/elo.js';
+import * as Stakes from '../logic/stakes.js';
 import { icon } from './icons.js';
+import { state } from './state.js';
 
 const ENTITIES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 export const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ENTITIES[c]);
@@ -12,7 +14,12 @@ export const readPath = (s) => JSON.parse(decodeURIComponent(s));
 export const pct = (p) => Math.round(p * 100) + '%';
 /** Odds of the whole bet: an abstain bet has odds per part too. */
 export const chance = (b) => (b.pAll == null ? b.p : b.pAll);
-export const signed = (x) => (x >= 0 ? '+' : '−') + Math.abs(Math.round(x));
+
+/** An amount in a metal, by default the one you have now. The state counts everything in bronze. */
+const amount = (x, metal = Stakes.tier(state)) => Math.round(x / metal.per);
+const digits = (n) => Math.abs(n).toLocaleString('en-US');
+export const coins = (x, metal) => (amount(x, metal) < 0 ? '−' : '') + digits(amount(x, metal));
+export const signed = (x, metal) => (amount(x, metal) > 0 ? '+' : '') + coins(x, metal);
 
 /** Join the parts that aren't empty. */
 export const dots = (parts) => parts.filter(Boolean).join(' · ');
@@ -27,9 +34,32 @@ export const field = (label, attrs, value, example) =>
   ` placeholder="${esc(example || ' ')}"><span>${esc(label)}</span></label>`;
 
 // ---------- odds and stakes ----------
-export const stakes = (b) => `win <b class="win">${signed(b.win)}</b> · lose <b class="loss">${signed(-b.lose)}</b>`;
+/** placed: the coins are already locked. Without a stake the bet is on the house. */
+export function stakes(b, placed) {
+  if (!b.stake) return `on the house · win <b class="win">${signed(b.win)}</b>`;
+  const back = `<b class="win">${coins(b.stake + b.win)}</b> back`;
+  return placed ? `<b>${coins(b.stake)}</b> locked · ${back}` : `Lock <b>${coins(b.stake)}</b>, get ${back}`;
+}
 
-export const short = (b) => `${pct(b.p)} · <b class="win">${signed(b.win)}</b>/<b class="loss">${signed(-b.lose)}</b>`;
+export const short = (b) =>
+  `${pct(b.p)} · ` +
+  (b.stake
+    ? `${coins(b.stake)} → <b class="win">${coins(b.stake + b.win)}</b>`
+    : `<b class="win">${signed(b.win)}</b>`);
+
+/** Smallest, suggested and largest stake. level: the chosen one. */
+export const LEVELS = { min: 'least', suggested: 'normal', max: 'most' };
+export const stakeBar = (range, chosen) =>
+  choiceBar(
+    'Stake',
+    Object.keys(LEVELS)
+      .filter((level, i, all) => all.findIndex((x) => range[x] === range[level]) === i)
+      .map((level) => ({
+        label: `${coins(range[level])} ${LEVELS[level]}`,
+        attrs: `data-act="stake" data-v="${level}"`,
+        on: range[level] === chosen,
+      })),
+  );
 
 /** Class for odds above or below even. */
 export const side = (p) => (p < 0.5 ? 'against' : 'for');
@@ -70,15 +100,3 @@ export const choiceBar = (name, options) =>
 
 /** Button for one bet. label: HTML. */
 export const taskButton = (act, t, label, cls) => button(cls || 'text', `data-act="${act}" data-id="${t.id}"`, label);
-
-/** The rating curve in the header, as an SVG path. */
-export function sparkline(history) {
-  const pts = history.slice(-30).map((h) => h.elo);
-  if (pts.length < 2) return '';
-  const min = Math.min(...pts),
-    max = Math.max(...pts),
-    span = max - min || 1;
-  const x = (i) => ((i / (pts.length - 1)) * 62 + 1).toFixed(1);
-  const y = (v) => (18 - ((v - min) / span) * 16).toFixed(1);
-  return `<path d="${pts.map((v, i) => `${i ? 'L' : 'M'}${x(i)},${y(v)}`).join('')}"/>`;
-}

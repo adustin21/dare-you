@@ -5,7 +5,7 @@ import * as Tasks from '../logic/tasks.js';
 import { closeDialog, dialog, head } from './dialogs.js';
 import { el, isTouch, toast } from './dom.js';
 import { button, field, pct, stakes } from './html.js';
-import { icon } from './icons.js';
+import { STAKE_DIGITS, keyOf, keypad, press, stakeDigits, stakeOf, stakeProblem } from './keypad.js';
 import { moveCountdowns, showOutcome } from './motion.js';
 import { commit, setTab } from './render.js';
 import { save, state } from './state.js';
@@ -16,11 +16,6 @@ const DOUBLE_MS = 450; // a second tap on "Take the bet" must not press "I start
 const KEYBOARD_PX = 120; // the page grows at least this much when a system keyboard closes
 
 const oddsLine = (b) => `<span class="p-badge for">${pct(b.p)}</span><span>${stakes(b)}</span>`;
-const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '00', '0', 'back'];
-const keyButton = (k) =>
-  k === 'back'
-    ? button('big', 'data-act="key" data-v="back" aria-label="Delete"', icon('backspace'))
-    : button('big', `data-act="key" data-v="${k}"`, k);
 
 /** spec: { title?, taskId?, windowMin?, comeback? } */
 export function newSpark(spec = {}) {
@@ -39,20 +34,35 @@ export function newSpark(spec = {}) {
   checkExtra();
   let digits = ''; // typed on the keypad; the first key replaces the time that was there
   let typedTime = false; // then a time in the title no longer changes it
+  let coinDigits = null; // the stake typed on the keypad; until then the suggested one
   const $d = (q) => el.dlg.querySelector(q);
-  const ready = () => !!s.title && Sparks.validWindow(s.windowMin);
+  /** The bet at this moment, or why there is none. */
+  const offer = () => {
+    if (!Sparks.validWindow(s.windowMin)) return { problem: `Pick ${Sparks.RANGE}.` };
+    s.stake = coinDigits == null ? null : stakeOf(coinDigits);
+    const { bet, range } = Sparks.offer(state, s.windowMin, s);
+    if (!bet) return { problem: Tasks.NO_COINS };
+    return { bet, range, problem: s.stake == null || range.house ? '' : stakeProblem(range, s.stake) };
+  };
+  const ready = () => !!s.title && !offer().problem;
   const draw = () => {
     const shown = (typedTime ? digits : Sparks.toDigits(s.windowMin)).padStart(4, '0');
     $d('.sp-time b').textContent = `${shown.slice(0, -2)}m ${shown.slice(-2)}s`;
-    $d('.sp-odds').innerHTML = Sparks.validWindow(s.windowMin)
-      ? oddsLine(Sparks.offer(state, s.windowMin, s.comeback))
-      : `Pick ${Sparks.RANGE}.`;
+    const { bet, problem } = offer();
+    $d('.sp-odds').innerHTML = problem || oddsLine(bet);
+    // before there is a time, the usual one
+    const usual = bet || Sparks.offer(state, 5, s).bet;
+    $d('.sp-stake b').textContent = coinDigits != null ? coinDigits || '0' : stakeDigits(usual ? usual.stake : 0);
     $d('.sp-late').hidden = !late;
     $d('[data-act=ok]').disabled = !ready();
   };
   const key = (k) => {
-    if (k === 'back') digits = (typedTime ? digits : Sparks.toDigits(s.windowMin)).slice(0, -1);
-    else if (digits.length + k.length <= 4) digits = (digits + k).replace(/^0+/, '');
+    if ($d('form').dataset.active === 'stake') {
+      const old = coinDigits ?? (k === 'back' ? $d('.sp-stake b').textContent : '');
+      coinDigits = press(old, k, STAKE_DIGITS);
+      return draw();
+    }
+    digits = press(typedTime || k !== 'back' ? digits : Sparks.toDigits(s.windowMin), k, 4);
     typedTime = true;
     s.windowMin = Sparks.fromDigits(digits);
     draw();
@@ -73,14 +83,15 @@ export function newSpark(spec = {}) {
   const actions = {
     key: (b) => key(b.dataset.v),
     ok: place,
-    time: (b) => b.focus(),
+    pad: (b) => b.focus(),
     submit: () => (ready() && !isTouch() ? place() : $d('.sp-time').focus()), // on a phone Enter goes on to the keypad
   };
   dialog(
     head(s.comeback ? 'Try again' : 'New spark') +
       `<form class="dlg-body sp-form">${field("I'll start", 'name="v" enterkeyhint="next"', s.title, 'Write the first lines')}
-        <button type="button" class="tf sp-time" data-act="time"><span>within</span><b></b></button>
-        <div class="sp-keys">${KEYS.map(keyButton).join('')}</div>
+        <div class="sp-pair"><button type="button" class="tf sp-time" data-act="pad" data-for="time"><span>within</span><b></b></button>
+          <button type="button" class="tf sp-time sp-stake" data-act="pad" data-for="stake"><span>stake</span><b></b></button></div>
+        ${keypad()}
         <button type="submit" hidden></button></form>
       <div class="sp-late muted" role="status" hidden>The 50% extra has run out. These are the new stakes.</div>
       <div class="sp-odds" aria-live="polite"></div>
@@ -104,22 +115,29 @@ export function newSpark(spec = {}) {
     time = $d('.sp-time');
   title.onchange = () => (title.value = s.title); // shows how it was read
   form.onkeydown = (ev) => {
-    if (ev.target === title || ev.ctrlKey || ev.metaKey || ev.altKey) return;
-    if (/^\d$/.test(ev.key)) key(ev.key);
-    else if (ev.key === 'Backspace') key('back');
-    else if (ev.key === 'Enter' && ev.target === time) ready() && place();
+    if (ev.target === title) return;
+    const k = keyOf(ev);
+    if (k) key(k);
+    else if (ev.key === 'Enter' && ev.target.dataset.for) ready() && place();
     else return;
     ev.preventDefault();
   };
   oneKeyboard(form, title);
   (s.title ? time : title).focus();
+  form.dataset.active = s.title ? 'time' : 'title'; // a page without focus gets no focus event, and would change under the first tap
 }
 
-/** The title or the time is active. On a phone the keypad shows only for the time: the system keyboard needs its place. */
+/** The title, the time or the stake is active. On a phone the keypad shows only for the numbers: the system keyboard needs its place. */
 function oneKeyboard(form, title) {
-  const update = () => (form.dataset.active = document.activeElement === title ? 'title' : 'time');
+  let number = 'time'; // the one the keypad types into
+  const update = () => {
+    const now = document.activeElement;
+    if (now && now.dataset.for) number = now.dataset.for;
+    form.dataset.active = now === title ? 'title' : number;
+  };
   // after the tap that caused it: the window changes size, and the tap would land on something else
   title.onfocus = title.onblur = () => setTimeout(update);
+  for (const b of form.querySelectorAll('[data-for]')) b.onfocus = () => setTimeout(update);
   update();
   // closing the keyboard with the back gesture leaves the focus in the title
   const vv = window.visualViewport;
@@ -178,7 +196,7 @@ const HEAD = { done: 'You started. That was the hard part.', late: 'You never st
 /** Shows how it ended. Call before drawing. */
 export function showSpark(x) {
   const note = x.status === 'won' ? 'Now keep going.' : x.comeback ? '' : 'A second try pays 50% more now.';
-  return showOutcome(x, x.eloDelta, { head: HEAD[x.reason], note });
+  return showOutcome(x, x.delta, { head: HEAD[x.reason], note, back: x.bet.stake });
 }
 
 function start(b) {

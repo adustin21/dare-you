@@ -1,7 +1,7 @@
 /*
- * Abstain bets: "I won't do X until...". The period is cut into equal segments, and each one is a small bet:
- * a slip costs that segment only. segs: { start, end, status: open | clean | slip | void, delta?, at?, reason?, seen? }
- * run: clean segments in a row, halved by a slip. habit: what is avoided, as a key for its own record.
+ * Abstain bets: "I won't do X until...". The period is cut into equal segments, and the stake is split evenly over them:
+ * a slip costs that share only. segs: { start, end, status: open | clean | slip | void, delta?, at?, reason?, seen? }
+ * habit: what is avoided, as a key for its own record.
  */
 import * as Dates from './dates.js';
 import * as Elo from './elo.js';
@@ -55,20 +55,28 @@ function hazard(state, key) {
   return (slips + 1) / (clean + 24);
 }
 
-/** spec: { habit, start, end }. p, win and lose are per segment, pAll is for the whole period. */
+/** What n segments pay at odds p each. size, stake and most are for the whole bet, win and lose for one segment. */
+function price(state, p, n, size, house) {
+  const { stake, win } = Stakes.price(state, p, size, house);
+  return { size, stake, most: win, win: win / n, lose: stake / n };
+}
+
+/**
+ * spec: { habit, start, end, stake?, pledged? }. p is for one segment, pAll for the whole period.
+ * Returns { pAll, range, bet }: the stakes to choose from (Stakes.limits), and the bet at the chosen or suggested one.
+ */
 export function offer(state, spec) {
   const n = segments(spec.start, spec.end).length;
   const p = Math.exp((-hazard(state, spec.habit) * (spec.end - spec.start)) / HOUR / n);
   const pAll = p ** n,
-    k = Stakes.kFor(state);
-  const bet = { p, pAll, n, weight: 1 / n, ...Stakes.offer(k / n, p), bonus: Stakes.cleanBonus(k, pAll) };
-  bet.most = bet.bonus;
-  for (let i = 0; i < n; i++) bet.most += bet.win * Stakes.runFactor(i);
-  return bet;
+    range = Stakes.limits(state, pAll, { pledged: spec.pledged });
+  if (!range) return { pAll, range };
+  const coins = price(state, p, n, Stakes.pick(range, spec.stake), range.house);
+  return { pAll, range, bet: { p, pAll, n, k: Stakes.kFor(state) / n, weight: 1 / n, ...coins } };
 }
 
 function add(state, spec, bet, segs, now) {
-  const a = Object.assign({ id: Model.uid(), createdAt: now, status: 'open', run: 0, comeback: false }, spec, {
+  const a = Object.assign({ id: Model.uid(), createdAt: now, status: 'open', comeback: false }, spec, {
     bet,
     segs,
   });
@@ -80,21 +88,33 @@ function add(state, spec, bet, segs, now) {
 export const clash = (state, { habit: key, start, end }) =>
   open(state).find((a) => !a.comeback && a.habit === key && a.start < end && a.end > start) || null;
 
-/** spec: { raw?, title, habit, start, end } */
+/** spec: { raw?, title, habit, start, end, stake? } */
 export function create(state, spec, now) {
   if (spec.end <= Math.max(now, spec.start)) throw new Error('Pick a time in the future');
   if (clash(state, spec)) throw new Error('You already have a bet on this');
-  return add(state, spec, offer(state, spec), segments(spec.start, spec.end), now);
+  const { raw, title, habit: key, start, end } = spec,
+    { bet } = offer(state, spec);
+  if (!bet) throw new Error('Not enough coins. Finish an open bet first');
+  if (Stakes.freeSlots(state) < 1) throw new Error(`${Stakes.MAX_OPEN} open bets is the limit`);
+  return add(state, { raw, title, habit: key, start, end }, bet, segments(start, end), now);
 }
 
-/** After a slip: half an hour clean. Slips come in groups, so it has its own odds: 80% until there is a record. */
+/** After a slip: half an hour clean, or null without coins for it. Slips come in groups, so it has its own odds: 80% until there is a record. */
 export function comeback(state, a, now) {
   const tries = state.abstains.filter((x) => x.comeback && x.status !== 'open' && !x.segs.some((s) => s.reason));
   const p = (tries.filter((x) => x.status === 'won').length + 4) / (tries.length + 5);
-  const bet = { p, pAll: p, n: 1, weight: Stakes.SPARK, ...Stakes.offer(Stakes.kFor(state) * Stakes.SPARK, p) };
+  const range = Stakes.limits(state, p, { half: true });
+  if (!range) return null;
+  const bet = {
+    p,
+    pAll: p,
+    n: 1,
+    k: Stakes.kFor(state) * Stakes.SPARK,
+    weight: Stakes.SPARK,
+    ...price(state, p, 1, range.suggested, range.house),
+  };
   bet.win *= Stakes.COMEBACK;
   bet.most = bet.win;
-  bet.bonus = 0;
   const end = now + COMEBACK_MIN * MIN;
   return add(
     state,
@@ -116,17 +136,18 @@ function settle(state, a, s, clean, now, reason) {
   s.status = clean ? 'clean' : 'slip';
   s.at = now;
   if (reason) s.reason = reason;
-  s.delta = Stakes.adjust(state, clean ? a.bet.win * Stakes.runFactor(a.run) : -a.bet.lose, now);
+  s.delta = Stakes.adjust(state, clean ? a.bet.win : -a.bet.lose, now);
   Elo.learn(state, a.bet, clean ? 1 : 0);
-  a.run = clean ? a.run + 1 : Math.floor(a.run / 2);
 }
 
-/** Close the bet once nothing is open. It counts as won if it earned points. */
+/** Close the bet once nothing is open. It counts as won if it earned coins. A surprise needs a period without a slip. */
 function finish(state, a, now, reason) {
   if (a.segs.some((s) => s.status === 'open')) return;
-  a.eloDelta = a.segs.reduce((sum, s) => sum + (s.delta || 0), 0);
-  if (a.bet.bonus && cleanCount(a) === a.segs.length) a.eloDelta += Stakes.adjust(state, a.bet.bonus, now);
-  a.status = cleanCount(a) && a.eloDelta >= 0 ? 'won' : 'lost';
+  a.delta = a.segs.reduce((sum, s) => sum + (s.delta || 0), 0);
+  a.surprise = cleanCount(a) === a.segs.length ? Stakes.surprise(state, a.bet.pAll) : 1;
+  if (a.surprise > 1) a.delta += Stakes.adjust(state, a.delta * (a.surprise - 1), now);
+  a.status = cleanCount(a) && a.delta >= 0 ? 'won' : 'lost';
+  Stakes.countStreak(state, a.status === 'won', a.comeback ? Stakes.SPARK : 1);
   a.resolvedAt = now;
   if (reason) a.reason = reason;
 }

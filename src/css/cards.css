@@ -1,0 +1,591 @@
+/* The Cards tab and the drawing of a card. The cards bring their own colours: always a night sky, in both themes. */
+.art {
+  display: block;
+  width: 100%;
+  aspect-ratio: 240 / 336;
+  border-radius: 8.5% / 6%;
+  background: var(--dy-color-card);
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 16px 8px;
+  margin-top: 16px;
+}
+.tile {
+  position: relative;
+  display: grid;
+  gap: 4px;
+  text-align: center;
+  font: var(--md-sys-typescale-label-medium);
+  color: var(--md-sys-color-on-surface);
+  border-radius: var(--md-sys-shape-medium);
+}
+.tile .copies {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  padding: 0 8px;
+  border-radius: var(--md-sys-shape-full);
+  background: var(--dy-color-card-accent);
+  color: var(--dy-color-card);
+  font-style: normal;
+}
+.tile.landed {
+  animation: land var(--md-sys-motion-slow-spatial) 200ms backwards;
+}
+@keyframes land {
+  from {
+    transform: scale(0.6) rotate(-8deg);
+  }
+}
+.dlg-body.card-body {
+  grid-auto-rows: max-content; /* or a low screen squeezes the card under the text */
+  justify-items: center;
+  text-align: center;
+}
+.card-body .art {
+  width: min(240px, 60vw, 45vh);
+  margin: 0 auto;
+}
+.card-body .art + div {
+  margin-top: 12px;
+}
+.card-about {
+  margin: 8px 0 0;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+/*
+ * ---------- drawing a card (card-reveal.js) ----------
+ * The plain rules are the finished picture; the animations only lead up to it. When things happen:
+ *    0 ms  the sky opens from the button, stars rush past
+ *  400 ms  a star falls from the top right
+ * 1300 ms  it hits: the colour spreads over the screen, rings and pieces fly off
+ * 1300 ms  the shape springs through cookie, clover and burst, and becomes a card
+ * 2500 ms  the card turns over, three and a half times, and lands
+ * 3500 ms  a shine, the label, the name, the text, the button
+ */
+dialog.pull {
+  --bg: var(--md-sys-color-secondary-container);
+  --on: var(--md-sys-color-on-secondary-container);
+  --loud: var(--dy-color-silver);
+  --hit: 1300ms;
+  --turn: 2500ms;
+  --done: 3500ms;
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  border-radius: 0;
+  overflow: hidden;
+  background: var(--dy-color-card-sky);
+  color: var(--on);
+  text-align: center;
+  outline: none;
+  user-select: none;
+  transition: opacity var(--md-sys-motion-default-effects);
+  animation: reveal var(--md-sys-motion-slow-spatial);
+}
+dialog.pull.fresh {
+  --bg: var(--md-sys-color-primary-container);
+  --on: var(--md-sys-color-on-primary-container);
+  --loud: var(--dy-color-win);
+}
+dialog.pull[open] {
+  display: grid;
+  grid-template-rows: 1fr auto auto;
+}
+dialog.pull::backdrop {
+  background: none;
+}
+dialog.pull.over {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* the sky */
+.pull-sky,
+.pull-wash {
+  position: absolute;
+  inset: 0;
+}
+.pull-sky {
+  background: radial-gradient(circle at 60% 110%, color-mix(in srgb, var(--loud) 45%, transparent), transparent 75%);
+}
+/* twice as high as the screen; the view tilts up along it, faster and faster */
+.pull-sky svg {
+  position: absolute;
+  bottom: 0;
+  width: 100%;
+  height: 200%;
+  animation: climb var(--hit) cubic-bezier(0.5, 0, 0.9, 0.6);
+}
+.pull-sky path {
+  fill: none;
+  stroke: var(--dy-color-card-star);
+  stroke-width: 2px;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+.pull-sky path + path {
+  stroke: var(--dy-color-card-soft);
+  stroke-width: 3px;
+}
+@keyframes climb {
+  to {
+    transform: translateY(40%);
+  }
+}
+.pull-sky i {
+  position: absolute;
+  left: var(--x);
+  top: 0;
+  width: 3px;
+  height: var(--long);
+  border-radius: var(--md-sys-shape-full);
+  background: linear-gradient(transparent, var(--dy-color-card-soft));
+  opacity: 0;
+  animation: rush var(--for) cubic-bezier(0.5, 0, 0.9, 0.6) var(--at) 2;
+}
+@keyframes rush {
+  from {
+    opacity: 0.9;
+    transform: translateY(-160px);
+  }
+  to {
+    opacity: 0.9;
+    transform: translateY(100vh);
+  }
+}
+.pull-wash {
+  background: var(--bg);
+  animation: wash 700ms cubic-bezier(0.2, 0, 0, 1) var(--hit) backwards;
+}
+@keyframes wash {
+  from {
+    clip-path: var(--wash-from);
+  }
+  to {
+    clip-path: var(--wash-to);
+  }
+}
+
+/* everything around the point of impact */
+.pull-stage {
+  --card: min(56vw, 34vh, 280px);
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 0;
+  animation: jolt 420ms linear var(--hit);
+}
+.pull-stage > * {
+  grid-area: 1 / 1;
+}
+@keyframes jolt {
+  20% {
+    transform: translate(-7px, 9px);
+  }
+  45% {
+    transform: translate(6px, -6px);
+  }
+  70% {
+    transform: translate(-3px, 3px);
+  }
+}
+.pull-star {
+  position: absolute;
+  inset: -26px;
+  background: var(--loud);
+  clip-path: var(--burst);
+  animation: melt 900ms linear 400ms backwards;
+}
+@keyframes melt {
+  from {
+    clip-path: var(--circle);
+    transform: rotate(-400deg) scale(0.4);
+  }
+}
+.pull-tail {
+  position: absolute;
+  left: -13px;
+  bottom: 0;
+  width: 26px;
+  height: 60vmax;
+  border-radius: var(--md-sys-shape-full);
+  background: linear-gradient(transparent, var(--loud));
+  transform-origin: bottom;
+  rotate: 35deg;
+}
+.pull-fall {
+  position: relative;
+  opacity: 0;
+  animation: fall 900ms cubic-bezier(0.4, 0.1, 0.8, 0.6) 400ms;
+}
+@keyframes fall {
+  from {
+    opacity: 1;
+    transform: translate(24vmax, -34vmax) scale(0.6);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.pull-ring {
+  width: 90vmin;
+  height: 90vmin;
+  background: var(--loud);
+  clip-path: var(--cookie);
+  opacity: 0;
+  animation: ring 1000ms cubic-bezier(0.1, 0.6, 0.3, 1) var(--hit);
+}
+.pull-ring:nth-of-type(3) {
+  background: var(--md-sys-color-primary);
+  clip-path: var(--clover);
+  animation-delay: calc(var(--hit) + 90ms);
+}
+.pull-ring:nth-of-type(4) {
+  background: var(--bg);
+  animation-delay: calc(var(--hit) + 200ms);
+}
+@keyframes ring {
+  from {
+    opacity: 0.95;
+    transform: scale(0.1);
+  }
+  60% {
+    opacity: 0.6;
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.7) rotate(80deg);
+  }
+}
+.pull-bits {
+  position: relative;
+}
+.pull-bits i {
+  position: absolute;
+  width: var(--size);
+  height: var(--size);
+  margin: calc(var(--size) / -2);
+  background: var(--loud);
+  opacity: 0;
+  animation: fly 1300ms cubic-bezier(0.1, 0.8, 0.3, 1) calc(var(--hit) + 40ms);
+}
+.pull-bits i:nth-child(3n) {
+  background: var(--md-sys-color-primary);
+}
+.pull-bits i:nth-child(3n + 1) {
+  background: var(--on);
+}
+@keyframes fly {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+  60% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: translate(var(--dx), var(--dy)) rotate(var(--spin)) scale(0.4);
+  }
+}
+/* the big shape behind the card, the only thing that keeps moving */
+.pull-halo {
+  width: calc(var(--card) * 1.62);
+  height: calc(var(--card) * 1.62);
+  background: var(--loud);
+  clip-path: var(--cookie);
+  animation:
+    swell var(--md-sys-motion-slow-spatial) calc(var(--turn) + 100ms) backwards,
+    roll 24s linear infinite;
+}
+@keyframes swell {
+  from {
+    scale: 0;
+  }
+}
+@keyframes roll {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* the star becomes a card */
+.pull-lift {
+  position: relative;
+  width: var(--card);
+  perspective: 900px;
+}
+.pull-morph {
+  position: absolute;
+  inset: 0;
+  background: var(--dy-color-card);
+  clip-path: var(--in-card-card);
+  opacity: 0;
+  animation: morph calc(var(--turn) - var(--hit)) linear var(--hit);
+}
+/* each step springs over its size a little, like the shapes of M3 Expressive */
+@keyframes morph {
+  0% {
+    opacity: 1;
+    background: var(--loud);
+    clip-path: var(--in-card-circle);
+    transform: scale(0.25) rotate(0deg);
+    animation-timing-function: cubic-bezier(0.2, 1.7, 0.4, 1);
+  }
+  27% {
+    background: var(--loud);
+    clip-path: var(--in-card-cookie);
+    transform: scale(1.05) rotate(60deg);
+    animation-timing-function: cubic-bezier(0.3, 1.5, 0.4, 1);
+  }
+  50% {
+    background: var(--loud);
+    clip-path: var(--in-card-clover);
+    transform: scale(0.85) rotate(180deg);
+    animation-timing-function: cubic-bezier(0.3, 1.5, 0.4, 1);
+  }
+  72% {
+    background: var(--loud);
+    clip-path: var(--in-card-burst);
+    transform: scale(1.12) rotate(270deg);
+    animation-timing-function: cubic-bezier(0.3, 1.3, 0.4, 1);
+  }
+  100% {
+    opacity: 1;
+    background: var(--dy-color-card);
+    clip-path: var(--in-card-card);
+    transform: scale(0.8) rotate(360deg);
+  }
+}
+.pull-card {
+  position: relative;
+  transform-style: preserve-3d;
+  animation:
+    appear 1ms var(--turn) backwards,
+    spin 1100ms cubic-bezier(0.25, 0.9, 0.35, 1) var(--turn) backwards;
+}
+@keyframes spin {
+  from {
+    transform: rotateY(1260deg) scale(0.8);
+  }
+  78% {
+    transform: rotateY(-14deg) scale(1.1);
+    animation-timing-function: ease-in-out;
+  }
+  to {
+    transform: none;
+  }
+}
+.pull-face,
+.pull-back {
+  backface-visibility: hidden;
+}
+.pull-face {
+  position: relative;
+  overflow: hidden;
+  border-radius: 8.5% / 6%;
+}
+.pull-back {
+  position: absolute;
+  inset: 0;
+  transform: rotateY(180deg);
+}
+.pull-shine {
+  position: absolute;
+  inset: 0 -60%;
+  background: linear-gradient(
+    105deg,
+    transparent 42%,
+    color-mix(in srgb, var(--dy-color-card-star) 55%, transparent) 50%,
+    transparent 58%
+  );
+  transform: translateX(100%);
+  animation: shine 700ms ease-in-out var(--done) backwards;
+}
+@keyframes shine {
+  from {
+    transform: translateX(-100%);
+  }
+}
+
+/* what it is */
+.pull-text {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 8px;
+  min-height: 188px; /* about four lines, so the card hardly moves when the text comes in */
+  padding: 0 24px;
+}
+.pull-text h2 {
+  margin: 0;
+  min-height: 44px;
+  font: var(--md-sys-typescale-display-small-emphasized);
+  animation: enter var(--md-sys-motion-slow-spatial) calc(var(--done) + 80ms) backwards;
+}
+.pull-text p {
+  max-width: 420px;
+  margin: 0;
+  animation:
+    enter var(--md-sys-motion-slow-spatial) calc(var(--done) + 160ms) backwards,
+    appear var(--md-sys-motion-default-effects) calc(var(--done) + 160ms) backwards;
+}
+@keyframes enter {
+  from {
+    transform: translateX(110vw);
+  }
+}
+.pull-tag {
+  padding: 6px 20px;
+  border-radius: var(--md-sys-shape-full);
+  background: var(--on);
+  color: var(--bg);
+  font: var(--md-sys-typescale-title-medium-emphasized);
+  animation: stamp-in var(--md-sys-motion-fast-spatial) var(--done) backwards;
+}
+@keyframes stamp-in {
+  from {
+    transform: scale(0) rotate(-30deg);
+  }
+}
+.pull-f {
+  position: relative;
+  display: grid;
+  place-items: center;
+  padding: 16px 24px calc(24px + env(safe-area-inset-bottom));
+}
+.pull-f > * {
+  grid-area: 1 / 1;
+}
+.pull-f .btn {
+  min-width: min(100%, 312px);
+  animation:
+    rise var(--md-sys-motion-slow-spatial) calc(var(--done) + 240ms) backwards,
+    appear var(--md-sys-motion-default-effects) calc(var(--done) + 240ms) backwards;
+}
+.pull-skip {
+  opacity: 0;
+  color: var(--dy-color-card-soft);
+  font: var(--md-sys-typescale-label-large);
+  animation: hint var(--hit) linear;
+}
+@keyframes hint {
+  0%,
+  30% {
+    opacity: 0;
+  }
+  45%,
+  90% {
+    opacity: 1;
+  }
+}
+
+/*
+ * ---------- the next metal (metal-screen.js) ----------
+ * The same screen in the colour of the new metal. When things happen:
+ *    0 ms  the sky opens from the coins in the header; ten old coins pop up in a circle, which turns faster and faster
+ * 1500 ms  they crash together: the colour spreads, rings and pieces fly off
+ * 1650 ms  three new coins land on each other
+ * 2400 ms  the label, the name, the text, the button
+ */
+dialog.pull.metal {
+  --loud: var(--metal);
+  --bg: color-mix(in srgb, var(--metal) 30%, var(--md-sys-color-surface));
+  --on: var(--md-sys-color-on-surface);
+  --hit: 1500ms;
+  --turn: 1500ms;
+  --done: 2400ms;
+}
+.metal .pull-sky {
+  background: radial-gradient(circle at 50% 110%, color-mix(in srgb, var(--old) 45%, transparent), transparent 75%);
+}
+.metal .pull-halo {
+  background: color-mix(in srgb, var(--metal) 45%, var(--bg)); /* the stack has to stand out from it */
+}
+.metal-old {
+  position: relative;
+  animation: whirl var(--hit) cubic-bezier(0.6, 0, 0.9, 0.5);
+}
+@keyframes whirl {
+  to {
+    transform: rotate(420deg);
+  }
+}
+.metal-old i {
+  position: absolute;
+  inset: -22px;
+  border: 5px solid color-mix(in srgb, var(--old) 55%, var(--dy-color-card-sky));
+  border-radius: 50%;
+  background: var(--old);
+  opacity: 0;
+  animation: gather calc(var(--hit) - var(--late)) linear var(--late);
+}
+@keyframes gather {
+  from {
+    opacity: 1;
+    transform: rotate(var(--turned)) translateY(-34vmin) scale(0);
+    animation-timing-function: cubic-bezier(0.2, 1.8, 0.4, 1);
+  }
+  25% {
+    transform: rotate(var(--turned)) translateY(-34vmin);
+  }
+  65% {
+    transform: rotate(var(--turned)) translateY(-36vmin);
+    animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.4);
+  }
+  to {
+    opacity: 1;
+    transform: rotate(var(--turned)) translateY(0) scale(0.6);
+  }
+}
+.metal-new {
+  position: relative;
+}
+.metal-new .coin-stack {
+  width: calc(var(--card) * 0.95);
+  height: calc(var(--card) * 0.95);
+  overflow: visible;
+}
+.metal-new g {
+  animation:
+    drop var(--md-sys-motion-slow-spatial) calc(var(--hit) + 150ms) backwards,
+    appear 80ms linear calc(var(--hit) + 150ms) backwards;
+}
+.metal-new g:nth-child(2) {
+  animation-delay: calc(var(--hit) + 330ms);
+}
+.metal-new g:nth-child(3) {
+  animation-delay: calc(var(--hit) + 510ms);
+}
+/* in the units of the drawing, which is 24 high */
+@keyframes drop {
+  from {
+    transform: translateY(-26px);
+  }
+}
+
+/* a phone on its side: the card at the left, the text at the right */
+@media (max-height: 480px) {
+  dialog.pull[open] {
+    grid-template: 1fr auto / 2fr 3fr;
+  }
+  .pull-stage {
+    --card: min(30vw, 50vh);
+    grid-row: 1 / 3;
+  }
+  .pull-text {
+    align-content: center;
+    min-height: 0;
+  }
+}

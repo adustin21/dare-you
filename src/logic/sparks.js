@@ -29,14 +29,24 @@ export const toDigits = (min) => {
   return String(Math.floor(s / 60) * 100 + (s % 60));
 };
 
-/** Odds from your own record with countdowns up to twice as long or short; 80% before there is one. */
-export function offer(state, windowMin, comeback) {
+/**
+ * Odds from your own record with countdowns up to twice as long or short; 80% before there is one.
+ * Returns { p, range, bet }: the stakes to choose from (Stakes.limits), and the bet at the chosen or suggested one.
+ */
+export function offer(state, windowMin, { comeback, stake } = {}) {
   const near = (x) => Math.max(x.windowMin, windowMin) <= 2 * Math.min(x.windowMin, windowMin);
   const same = state.sparks.filter((x) => settled(x) && near(x));
   const p = (same.filter((x) => x.status === 'won').length + 4) / (same.length + 5);
-  const bet = { p, weight: Stakes.SPARK, ...Stakes.offer(Stakes.kFor(state) * Stakes.SPARK, p) };
+  const range = Stakes.limits(state, p, { half: true });
+  if (!range) return { p, range };
+  const bet = {
+    p,
+    k: Stakes.kFor(state) * Stakes.SPARK,
+    weight: Stakes.SPARK,
+    ...Stakes.price(state, p, Stakes.pick(range, stake), range.house),
+  };
   if (comeback) bet.win *= Stakes.COMEBACK;
-  return bet;
+  return { p, range, bet };
 }
 
 /** The lost spark that a second try can make up for, or null. */
@@ -45,13 +55,15 @@ export function comeback(state, now) {
   return x && x.status === 'lost' && !x.comeback && !current(state) && now - x.resolvedAt < COMEBACK_MS ? x : null;
 }
 
-/** spec: { title, windowMin, taskId?, comeback? }. The countdown runs from now. */
+/** spec: { title, windowMin, taskId?, comeback?, stake? }. The countdown runs from now. */
 export function create(state, spec, now) {
   if (current(state)) throw new Error('Finish the spark you have first');
   const title = String(spec.title || '').trim();
   if (!title) throw new Error('What will you start?');
   if (!validWindow(spec.windowMin)) throw new Error(`Pick ${RANGE}`);
   const extra = !!spec.comeback && !!comeback(state, now);
+  const { bet } = offer(state, spec.windowMin, { comeback: extra, stake: spec.stake });
+  if (!bet) throw new Error('Not enough coins. Finish an open bet first');
   const x = {
     id: Model.uid(),
     title,
@@ -61,7 +73,7 @@ export function create(state, spec, now) {
     createdAt: now,
     startedAt: null,
     status: 'open',
-    bet: offer(state, spec.windowMin, extra),
+    bet,
   };
   state.sparks.push(x);
   return x;
@@ -79,7 +91,9 @@ function settle(state, x, won, now) {
   x.status = won ? 'won' : 'lost';
   x.reason = won ? 'done' : 'late';
   x.resolvedAt = now;
-  x.eloDelta = Stakes.adjust(state, won ? x.bet.win : -x.bet.lose, now);
+  x.surprise = won ? Stakes.surprise(state, x.bet.p) : 1;
+  x.delta = Stakes.adjust(state, won ? x.bet.win * x.surprise : -x.bet.stake, now);
+  Stakes.countStreak(state, won, x.bet.weight);
   Elo.learn(state, x.bet, won ? 1 : 0);
 }
 

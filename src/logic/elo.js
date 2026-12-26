@@ -1,12 +1,9 @@
 /*
- * Elo math + the app's bet on a task.
- * user.elo   the visible score. Losing a bet I warned you about costs more than plain Elo would charge.
- * user.skill hidden, plain Elo. Only this one sets the odds, so punishing bad plans never distorts them.
+ * Elo math: my odds on a task, and settling it.
+ * user.skill is hidden, plain Elo, and the only thing about you that sets the odds. Coins (stakes.js) never do.
  */
-import { adjust, kFor, lossOf, offer, winOf } from './stakes.js';
+import * as Stakes from './stakes.js';
 import * as Tree from './tree.js';
-
-export { FLOOR, adjust, kFor, lossOf, winOf } from './stakes.js';
 
 const MIN = 60000;
 export const PARALLEL_WEIGHT = 0.5; // overlapping bets share attention, not purely sequential
@@ -45,7 +42,7 @@ export function workLeft(state, t, sh) {
 /**
  * t: { title, path, estimateMin|null, end(ms), spentMin?, base?, stuck? }
  * others: competing open bets / batch drafts in the same shape (coveredMin: work already counted through steps).
- * weight: share of a normal stake (steps carry less than 1).
+ * weight: share of a whole bet (steps carry less than 1). Stakes.price adds the coins.
  */
 export function computeBet(state, t, now, others, weight) {
   const sh = Tree.shrunk(state.tree, t.path || []);
@@ -70,13 +67,12 @@ export function computeBet(state, t, now, others, weight) {
   const rUser = state.user.skill;
   const p = prob(rUser, rTask);
   const w = weight == null ? 1 : weight;
-  const k = kFor(state) * w;
   return {
     p,
+    k: Stakes.kFor(state) * w,
     rTask,
     rUser,
     weight: w,
-    ...offer(k, p),
     basis: {
       nodePath: sh.nodePath,
       n: sh.n,
@@ -117,11 +113,14 @@ export function goodPlan(task, now) {
   return !!task.estimateMin && tracked >= 1 && Math.abs(tracked / task.estimateMin - 1) <= BONUS_WITHIN;
 }
 
-/** S: 1 win, 0 loss. actualMin: total over all attempts, or null. Returns the change in the visible rating. */
+/** S: 1 win, 0 loss. actualMin: total over all attempts, or null. Returns the change in coins: the stake was already locked. */
 export function resolve(state, task, S, actualMin, now, reason) {
-  const { p, k } = task.bet;
+  const { p, k, stake, win, weight } = task.bet;
   const bonus = S === 1 && goodPlan(task, now);
-  const delta = adjust(state, S ? winOf(task.bet) * (bonus ? 1 + BONUS : 1) : -lossOf(task.bet), now);
+  const winnings = bonus ? Math.round(win * (1 + BONUS)) : win,
+    times = S ? Stakes.surprise(state, p) : 1;
+  const delta = Stakes.adjust(state, S ? winnings * times : -stake, now);
+  Stakes.countStreak(state, S === 1, weight);
   learn(state, task.bet, S);
 
   let ratio = null;
@@ -138,8 +137,9 @@ export function resolve(state, task, S, actualMin, now, reason) {
   task.status = S ? 'won' : 'lost';
   task.resolvedAt = now;
   task.actualMin = actualMin;
-  task.eloDelta = delta - (task.paid || 0); // what the whole bet cost or earned, extensions included
+  task.delta = delta - (task.paid || 0); // what the whole bet cost or earned, extensions included
   task.bonus = bonus;
+  task.surprise = times;
   task.reason = reason || (S ? 'done' : 'gave up');
   return delta;
 }

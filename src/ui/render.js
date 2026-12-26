@@ -2,11 +2,12 @@
 import { fmtLeft } from '../logic/dates.js';
 import * as Session from '../logic/session.js';
 import { $$, el } from './dom.js';
-import { sparkline } from './html.js';
+import { loadCards } from './card-files.js';
 import { icon } from './icons.js';
-import { afterResult, showElo } from './motion.js';
+import { afterResult, showCoins } from './motion.js';
 import { save, state, ui } from './state.js';
 import { betsView } from './view-bets.js';
+import { cardFiles, cardsView } from './view-cards.js';
 import { sparksView } from './view-sparks.js';
 import { historyView } from './view-history.js';
 import { treeView } from './view-tree.js';
@@ -19,20 +20,27 @@ function sessionLabel(session, now) {
 
 function renderHeader(now) {
   const session = Session.active(state, now);
-  showElo(state);
-  el.spark.innerHTML = sparkline(state.user.history);
+  showCoins(state);
   el.pill.classList.toggle('live', !!session);
   el.pill.innerHTML = sessionLabel(session, now);
+}
+
+/** The pictures are only fetched when you look at the tab, and only of the cards you have. */
+function drawCards() {
+  el.views.cards.innerHTML = cardsView(state, ui.pack);
+  if (ui.tab !== 'cards') return;
+  loadCards(cardFiles(state, ui.pack)).then((news) => news && drawCards());
 }
 
 export function renderAll() {
   const now = Date.now();
   afterResult(() => {
-    renderHeader(Date.now()); // the rating counts when you can see it
+    renderHeader(Date.now()); // the balance counts when you can see it
     el.views.bets.innerHTML = betsView(state, Date.now(), ui);
     el.views.sparks.innerHTML = sparksView(state, Date.now());
   });
   el.views.history.innerHTML = historyView(state, new Date(now));
+  drawCards();
   const tree = treeView(state, ui.closed);
   el.views.tree.innerHTML = tree;
   el.side.innerHTML = tree;
@@ -53,4 +61,5 @@ export function setTab(tab) {
     else b.removeAttribute('aria-current');
   }
   for (const [name, view] of Object.entries(el.views)) view.hidden = name !== tab;
+  if (tab === 'cards') drawCards();
 }

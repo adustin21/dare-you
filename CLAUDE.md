@@ -17,34 +17,46 @@ Node 22.13 or newer (`.nvmrc`); run `npm ci` once.
 - `tests/logic.test.js` covers the logic, with `sparks`, `abstain` and `store` in their own files; `tests/hierarchy.test.js` is the sentence-to-category corpus. When a suggestion is wrong, add the sentence there first.
 - UI changes: also check in a browser at 360px wide, in light and dark.
 
+## Adding a card pack
+1. Make `packs/<id>/` with `pack.json` (`{ "name": "...", "price": 500 }`, in bronze), `back.svg` and one `NN-name.svg` per card: 240 x 336, own colours, nothing loaded from elsewhere, the name in `<title>` and the text in `<desc>`. The number is the card's id: never change or reuse it.
+2. `npm run packs` checks and seals them; commit `public/packs/` and `src/logic/packs.json`. The tab, draws, trades and the perk (1%, 2%, 3% for a quarter, half and all of a pack) need no code.
+
+`npm run packs open` restores the plain cards of every pack that has no folder in `packs/`.
+
 ## Structure
 Native ES modules, named exports only. `src/main.js` is the page's only entry point; `src/sw.js` is built separately, as a plain script without imports or exports. Files in `public/` are copied as they are. No import cycles.
 
 **`src/logic/`** never touches the page and never imports from `src/ui/` (ESLint checks both). Import these as namespaces (`import * as Tree from '../logic/tree.js'`); a few helpers, such as `fmtDur` or `splitPath`, may be imported by name.
 - `analyze.js` is where an LLM will plug in later: the UI only uses `analyze` / `finalize` and the draft shape.
 - `parser.js` finds dates and estimates, `phrase.js` reads the sentence, `categorizer.js` ranks categories, `vocab.js` holds the verbs they share.
-- `tree.js`: categories. `tasks.js`: steps, attempts, extending, splitting. `elo.js`: odds. `stakes.js`: what a bet pays, the only place that changes the visible score. `session.js`: sessions and expiry.
-- `sparks.js`: short bets on starting, won by pressing "I started" before the countdown ends. `abstain.js`: "I won't do X until...", cut into segments that are settled one by one. Both have their own lists in the state, not `state.tasks`.
-- `model.js`: the shape of new data. `store.js`: saving, migrations, export and import.
+- `tree.js`: categories. `tasks.js`: steps, attempts, extending, splitting. `elo.js`: odds. `stakes.js`: coins: how much you can stake, what a bet pays, debt, metals; the only place that changes them. `cards.js`: card packs, listed in `packs.json` (generated). `seal.js`: scrambling and opening the card files. `session.js`: sessions and expiry.
+- `sparks.js`: short bets on starting, won by pressing "I started" before the countdown ends. `abstain.js`: "I won't do X until...", cut into segments that share the stake and are settled one by one. Both have their own lists in the state, not `state.tasks`.
+- `model.js`: the shape of new data. `store.js`: saving, export and import.
 
 **`src/ui/`**
 - `view-*.js` turn state into HTML strings, `html.js` has the shared pieces. Escape user text with `esc`.
 - `composer.js`: typing, draft cards, placing bets. `*-actions.js`: what the buttons do. A button's `data-act` is the key in an action table; `data-id` is a bet in `state.tasks`, `data-ref` anything else. `main.js` handles clicks in the views, `watchComposer` those on draft cards, and each dialog its own.
 - `state.js` holds the only copy of the state. Replace it with `setState`; after changing it, call `commit()` from `render.js`.
-- `motion.js`: a bet locking in, the full-screen result when one is settled (`showOutcome`; it closes on a timer, and `afterResult` holds redraws until then), and the rating counting up or down.
+- `motion.js`: a bet locking in, the full-screen result when one is settled (`showOutcome`; it closes on a timer, and `afterResult` holds redraws until then), and the balance counting up or down.
 - `graphics.js`: the badges and the pictures on empty screens, as inline SVG coloured by CSS. `settle-up.js`: the sheet when time is up.
+- `keypad.js`: the number pad, and choosing a stake on it. `card-files.js` fetches and opens sealed cards, `card-reveal.js` is the full-screen draw. `metal-screen.js`: the screen for reaching silver or gold, opened by `showCoins`. Both play through `big-moment.js`, with the timing in `cards.css`.
 - `dialogs.js`: `dialog`, and `ask*` for questions that return a promise.
 
-`src/css/`: `tokens.css` and `style.css`.
+`src/css/`: `tokens.css`, `style.css` and `cards.css`.
 
 `__VERSION__` (from `package.json`) and `__SHELL__` (the built files, only in `sw.js`) are filled in by `vite.config.js`.
 
 ## Rules that are easy to break
-- **User data** is in localStorage under `dareyou.v4`. The older `dareyou.v1` is only read, never written: a tab still running an old version would overwrite newer data. For the same reason, a new data version needs a new key. When its shape changes, raise `version` in `store.js`, add a migration and a test. Never drop old data.
+- **User data** is in localStorage under `dareyou.v5`. Every data version gets its own key and the older ones are never written: a tab still running an old version would overwrite newer data. When its shape changes, raise `version` in `model.js` and the key in `store.js`, add a migration and a test. Never drop old data. (Version 5, coins, has no migration because of the next rule: it starts empty and leaves `dareyou.v4` where it is.)
 - **TEMPORARY, remove before anyone else uses the app: no backward compatibility needed.** The app runs only on the owner's phone, so don't write migrations or keep support for old versions and data shapes; this overrides "User data" above. Still warn the owner when a change makes saved data or an installed version stop working, before it ships, and remind them at every release that this rule is still here and must go later.
-- **Two ratings:** `user.elo` is the visible score with penalties; `user.skill` is hidden, plain Elo, and the only one that sets the odds. Using one for both makes the odds spiral down.
-- **Losing costs `k * max(p, 1 - p)`** on purpose: ignoring a warning must hurt. Bets store the stakes the user was shown.
-- **Steps share a fixed pool** of the parent's stake, so splitting can't farm points. Change steps through `Tasks.editSteps`.
+- **Coins never touch the odds:** `user.skill` is hidden, plain Elo, and the only one that sets them. Using coins for both makes the odds spiral down.
+- **`user.coins` includes locked coins**, in bronze. What is locked is read from the open bets, so never subtract a stake when a bet is taken: `Stakes.balance` does. Show amounts with `coins` or `signed` from `html.js`, which convert to the current metal.
+- **Bets store the stake and winnings the user was shown.** A loss costs the stake and nothing more. No surprise bonus below 50% odds: it would make ignoring my warnings pay.
+- **There must always be a way back from debt:** at the limit, with nothing open, one bet is on the house (stake 0).
+- **Steps share half of the parent's stake on top**, or the whole stake once the parent is lost, so splitting can't farm coins. Change steps through `Tasks.editSteps`.
+- **Cards:** show the chance before a draw, never sell draws for money, no "almost", never on debt. The gold or silver star in the draw tells the truth: new or spare.
+- **Cards stay hidden until drawn:** never fetch, name, describe or even show a place for a card the player doesn't have. The repository is public, so plain cards are never committed: git ignores `packs/`. The encryption only stops peeking, because the key ships with the app.
+- **`user.history` is about bets only** (what they won and lost together): spending must not go through `Stakes.adjust`.
 - **Relative times** ("in 25 min", a new session) count from the moment the bet is taken, not from typing.
 - **Category names** are compared with `Tree.norm`, which ignores case and punctuation. After any rename, move, merge or delete, task paths and unplaced drafts must follow (`Tree.follow`, `draftsFollow`).
 

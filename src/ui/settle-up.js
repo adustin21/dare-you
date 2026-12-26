@@ -1,5 +1,4 @@
 /* Settle up: when time runs out, one sheet asks about every bet that is due and shows how each one ended. */
-import * as Elo from '../logic/elo.js';
 import * as Tasks from '../logic/tasks.js';
 import { onBetAction } from './bet-actions.js';
 import { ask, dialog, head } from './dialogs.js';
@@ -16,11 +15,10 @@ function row(t) {
     const won = t.status === 'won';
     const note = won ? 'You made it.' : t.reason === 'expired' ? 'No answer, so I win.' : 'I called it.';
     return `<div class="settle"><div class="settle-t"><span class="title">${esc(t.title)}</span>
-        <div class="meta">${note} I gave you ${pct(t.bet.p)}.</div></div>${badge(won, t.eloDelta)}</div>`;
+        <div class="meta">${note} I gave you ${pct(t.bet.p)}.</div></div>${badge(won, t.delta)}</div>`;
   }
-  const bet = { win: Elo.winOf(t.bet), lose: Elo.lossOf(t.bet) };
   return `<div class="settle"><div class="settle-t"><span class="title">${esc(t.title)}</span>
-      <div class="meta">I gave you ${pct(t.bet.p)} · ${stakes(bet)}</div>
+      <div class="meta">I gave you ${pct(t.bet.p)} · ${stakes(t.bet, true)}</div>
       <div class="act-row">${taskButton('continue', t, 'Continue')}
         ${taskButton('failed', t, 'Failed', 'outlined end')}${taskButton('done', t, 'I made it', 'filled')}</div></div></div>`;
 }

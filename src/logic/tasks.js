@@ -1,17 +1,21 @@
 /*
  * Bets as a tree: steps (parentId) and attempts (prevId), plus extending and splitting.
- * weight: how much of a normal stake a bet carries. 1 for a task; steps share a pool taken from their parent.
+ * weight: how much of a whole bet it is. 1 for a task; steps share a pool taken from their parent, and lock coins to match.
  * base:   { progress 0..1, min } how far the work was, and the minutes tracked, when the current odds were set.
  */
 import * as Model from './model.js';
 import * as Tree from './tree.js';
 import * as Elo from './elo.js';
 import * as Session from './session.js';
+import * as Stakes from './stakes.js';
 
 const LIVE_POOL = 0.5; // steps of a live bet share an extra half stake
+/** What a bet with steps locks in all, as a multiple of its stake. */
+export const WITH_STEPS = 1 + LIVE_POOL;
 const PLAN_POOL = 1; // the parent already lost: its steps carry the whole stake
-const EXTEND_PRICE = 0.5; // share of the loss paid for moving a deadline before it passes
+const EXTEND_PRICE = 0.5; // share of the stake that is lost for moving a deadline before it passes; the rest stays on the bet
 
+export const NO_COINS = 'Not enough coins. Finish an open bet first.';
 const FREE_MS = 5 * 60000; // a bet can be taken back or re-estimated this long
 
 export const byId = (state, id) => state.tasks.find((t) => t.id === id) || null;
@@ -120,32 +124,66 @@ function replanInput(t, prog, end, now) {
   };
 }
 
-export function replanBet(state, t, prog, end, now) {
-  return Elo.computeBet(state, replanInput(t, prog, end, now), now, others(state, now, kin(state, t.id)), t.bet.weight);
+const isStep = (state, t) => !!byId(state, t.parentId);
+
+/** Coins of a new attempt. A step keeps its share; for a task you choose. Null when there aren't enough. */
+function retryCoins(state, t, p, chosen) {
+  if (!isStep(state, t)) {
+    const range = Stakes.limits(state, p, { losing: t.status === 'open' ? t : null });
+    return range && { range, size: Stakes.pick(range, chosen), house: range.house };
+  }
+  const { size, stake } = t.bet;
+  return !stake || stake <= Stakes.room(state) ? { range: null, size, house: !stake } : null;
 }
 
-export const extendCost = (t) => Elo.lossOf(t.bet) * EXTEND_PRICE;
+/**
+ * New odds and coins. extending: the bet goes on with what is left of its stake; otherwise it is a new attempt.
+ * Returns { p, range, bet }. range: the stakes to choose from, if you can. bet: missing without coins for it.
+ */
+export function replanBet(state, t, prog, end, now, { extending, stake } = {}) {
+  const input = replanInput(t, prog, end, now);
+  const odds = Elo.computeBet(state, input, now, others(state, now, kin(state, t.id)), t.bet.weight);
+  const coins = extending
+    ? { range: null, size: t.bet.size * (1 - EXTEND_PRICE), house: !t.bet.stake }
+    : retryCoins(state, t, odds.p, stake);
+  if (!coins) return { p: odds.p, range: null };
+  return { p: odds.p, range: coins.range, bet: { ...odds, ...Stakes.price(state, odds.p, coins.size, coins.house) } };
+}
 
-/** Before the deadline: pay part of the loss, keep the bet, get new odds. */
+export const extendCost = (t) => t.bet.stake * EXTEND_PRICE;
+
+/** Before the deadline: lose part of the stake, keep the rest on the bet, get new odds. */
 export function extend(state, t, prog, end, now) {
   const old = Session.taskEnd(state, t);
   if (t.status !== 'open' || old <= now) throw new Error('The deadline has already passed');
   if (end <= old) throw new Error('Pick a later deadline');
-  const bet = replanBet(state, t, prog, end, now),
+  const { bet } = replanBet(state, t, prog, end, now, { extending: true }),
     input = replanInput(t, prog, end, now);
-  const paid = -Elo.adjust(state, -extendCost(t), now);
+  const paid = -Stakes.adjust(state, -extendCost(t), now);
   t.paid = (t.paid || 0) + paid;
   (t.extensions = t.extensions || []).push({ at: now, from: old, to: end, paid });
   Object.assign(t, { deadline: end, sessionId: null, bet, base: input.base, stuck: input.stuck });
   return paid;
 }
 
-/** After a loss: a new linked bet on the same task. Its steps move along. */
-export function retry(state, t, prog, end, now, sessionId) {
+/** Why there can't be a new attempt at t now, or ''. */
+export function retryProblem(state, t) {
+  const counted = [...kin(state, t.id)].some((id) => byId(state, id).status === 'open'); // as one of the open bets
+  return counted || Stakes.freeSlots(state) > 0 ? '' : `${Stakes.MAX_OPEN} open bets is the limit. Finish one first.`;
+}
+
+/**
+ * After a loss: a new linked bet on the same task. Its steps move along.
+ * offered: the bet that was shown before the loss, which has changed the odds since.
+ */
+export function retry(state, t, prog, end, now, { sessionId, stake, offered } = {}) {
   if (t.status !== 'lost' || next(state, t)) throw new Error('This task already has a newer attempt');
   if (end <= now) throw new Error('Pick a deadline in the future');
-  const bet = replanBet(state, t, prog, end, now),
+  const problem = retryProblem(state, t);
+  if (problem) throw new Error(problem);
+  const bet = offered || replanBet(state, t, prog, end, now, { stake }).bet,
     input = replanInput(t, prog, end, now);
+  if (!bet) throw new Error(NO_COINS);
   const n = create(
     state,
     {
@@ -180,8 +218,9 @@ export const timeLocked = (t, now) =>
   t.status !== 'open' || now - t.createdAt >= FREE_MS || Elo.total(t, now) > 0 || !!t.base;
 
 function scale(t, weight) {
-  const f = t.bet.weight ? weight / t.bet.weight : 0;
-  return Object.assign({}, t.bet, { weight, k: t.bet.k * f, win: Elo.winOf(t.bet) * f, lose: Elo.lossOf(t.bet) * f });
+  const { bet } = t,
+    f = bet.weight ? weight / bet.weight : 0;
+  return { ...bet, weight, k: bet.k * f, size: bet.size * f, stake: bet.stake * f, win: bet.win * f };
 }
 
 /** Share the parent's step pool among its open steps again. add: steps about to be created. gone: ids being removed. */
@@ -216,7 +255,7 @@ export function budget(state, parent, rows, now, end) {
 
 /**
  * What the step list would look like, without saving. rows: { id? (existing step), title, estimateMin, path?, end? }.
- * Open steps that are missing from rows are being removed. parent may be a draft: { path, estimateMin, bet: { weight: 1 } }.
+ * Open steps that are missing from rows are being removed. parent may be a draft: { path, estimateMin, bet: { weight: 1, size, stake } }.
  * parentEnd: deadline of a live parent (steps can't outlast it), or null when the parent is already lost.
  */
 export function plan(state, parent, rows, now, parentEnd, fallbackEnd) {
@@ -250,6 +289,12 @@ export function plan(state, parent, rows, now, parentEnd, fallbackEnd) {
     };
   });
   const rest = others(state, now, parent.id ? kin(state, parent.id) : null);
+  // a parent of weight 0 is a step that came after the pool was used up: its own steps are worth nothing either
+  const perWeight = parent.bet.weight ? parent.bet.size / parent.bet.weight : 0;
+  const stepBet = (load, competing, w) => {
+    const odds = Elo.computeBet(state, load, now, competing, w);
+    return { ...odds, ...Stakes.price(state, odds.p, perWeight * w, !parent.bet.stake) };
+  };
   return {
     gone,
     weight,
@@ -260,13 +305,7 @@ export function plan(state, parent, rows, now, parentEnd, fallbackEnd) {
         task && !x.changed
           ? scale(task, w)
           : load.end && load.end > now
-            ? Elo.computeBet(
-                state,
-                load,
-                now,
-                rest.concat(full.filter((y, j) => j !== i && y.load.end).map((y) => y.load)),
-                w,
-              )
+            ? stepBet(load, rest.concat(full.filter((y, j) => j !== i && y.load.end).map((y) => y.load)), w)
             : null;
       return Object.assign({}, x.row, {
         path: load.path,
@@ -280,17 +319,26 @@ export function plan(state, parent, rows, now, parentEnd, fallbackEnd) {
   };
 }
 
-/** Elo it costs to remove these steps: nothing while they are fresh, otherwise the same as giving up. */
+/** Coins it costs to remove these steps: nothing while they are fresh, otherwise the same as giving up. */
 export const removalCost = (state, list, now) =>
-  list.reduce((s, t) => s + (isFree(state, t, now) ? 0 : Elo.lossOf(t.bet)), 0);
+  list.reduce((s, t) => s + (isFree(state, t, now) ? 0 : t.bet.stake), 0);
 
-/** Save an edited step list. Checks everything first, so a refused edit changes nothing. */
-export function editSteps(state, parent, rows, now, fallbackEnd) {
+/** The steps of p, a result of plan, lock more coins than there are. */
+export function tooMany(state, p) {
+  const sum = (list) => list.reduce((s, x) => s + (x && x.bet ? x.bet.stake : 0), 0);
+  return sum(p.rows) - sum(p.rows.map((r) => r.task)) > Math.max(0, Stakes.room(state)) + 1e-6;
+}
+
+/**
+ * Save an edited step list. Checks everything first, so a refused edit changes nothing.
+ * offered: the plan that was shown before the parent was lost, which has changed the odds since.
+ */
+export function editSteps(state, parent, rows, now, fallbackEnd, offered) {
   const live = parent.status === 'open';
   const parentEnd = live ? Session.taskEnd(state, parent) : null;
   if (live && parentEnd <= now) throw new Error('Settle this bet before changing its steps');
   if (rows.some((r) => !String(r.title || '').trim())) throw new Error('Every step needs a name');
-  const p = plan(state, parent, rows, now, parentEnd, fallbackEnd);
+  const p = offered || plan(state, parent, rows, now, parentEnd, fallbackEnd);
   for (const r of p.rows) {
     if (!r.bet) throw new Error('Every step needs a deadline in the future');
     if (!r.task || !r.changed) continue;
@@ -306,6 +354,7 @@ export function editSteps(state, parent, rows, now, fallbackEnd) {
   }
   if (budget(state, parent, rows, now, parentEnd || Math.max(0, ...p.rows.map((r) => r.end))).over)
     throw new Error('The steps take longer than the whole task');
+  if (tooMany(state, p)) throw new Error(NO_COINS);
 
   let cost = 0;
   for (const t of p.gone) {

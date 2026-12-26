@@ -5,7 +5,7 @@ import * as Tasks from '../logic/tasks.js';
 import { durText, parseDur, whenChips, whenEnd, whenField } from './deadline-picker.js';
 import { ask, dialog, head } from './dialogs.js';
 import { el, isTouch } from './dom.js';
-import { esc, short } from './html.js';
+import { coins, esc, short } from './html.js';
 import { icon } from './icons.js';
 import { state } from './state.js';
 
@@ -30,7 +30,7 @@ const rowHTML = (r, i) =>
 
 /** The line under a row: what is wrong with it, or its odds. x: the row as read, or undefined while it is empty. */
 function rowHint(r, x, bet) {
-  if (r.removed) return esc(r.cost ? `Will be given up: −${Math.round(r.cost)} Elo` : 'Will be removed');
+  if (r.removed) return esc(r.cost ? `Will be given up: −${coins(r.cost)} coins` : 'Will be removed');
   if (!x) return '';
   if (x.bad) return 'Write the time like 30m or 1.5h';
   if (!x.title) return 'Give this step a name';
@@ -105,7 +105,9 @@ export function stepEditor(parent, o) {
       liveEnd = o.live ? o.live() : null,
       end = endAt();
     const budget = Tasks.budget(state, parent, list, now, liveEnd || end);
-    const priced = Tasks.plan(state, parent, list, now, liveEnd, end).rows;
+    const plan = Tasks.plan(state, parent, list, now, liveEnd, end),
+      priced = plan.rows,
+      poor = !!parent.id && Tasks.tooMany(state, plan); // a draft leaves room for its steps
     rows.forEach((r, i) => {
       const n = $d(`[data-row="${i}"]`),
         j = list.findIndex((x) => x.src === r),
@@ -113,13 +115,13 @@ export function stepEditor(parent, o) {
       n.classList.toggle('over', !!x && (x.bad || (budget.over && !r.locked && !!x.estimateMin)));
       n.querySelector('.hint').innerHTML = rowHint(r, x, x && priced[j].bet);
     });
-    $d('.total').textContent = totalText(parent, budget);
-    $d('.total').classList.toggle('loss', budget.over);
+    $d('.total').textContent = poor ? Tasks.NO_COINS : totalText(parent, budget);
+    $d('.total').classList.toggle('loss', budget.over || poor);
     if (!o.live) $d('.rp-when').innerHTML = whenChips(typed ? null : picked, false);
     const cost = rows.reduce((s, r) => s + ((r.removed && r.cost) || 0), 0);
     const incomplete = list.some((x) => x.bad || !x.title) || priced.some((x) => !x.bet) || !(list.length || had);
-    $d('[data-act=ok]').textContent = cost ? `Save for ${Math.round(cost)} Elo` : 'Save steps';
-    $d('[data-act=ok]').disabled = budget.over || incomplete;
+    $d('[data-act=ok]').textContent = cost ? `Save for ${coins(cost)} coins` : 'Save steps';
+    $d('[data-act=ok]').disabled = budget.over || poor || incomplete;
   };
 
   const drawRows = (focus) => {

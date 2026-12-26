@@ -26,17 +26,19 @@ self.addEventListener('message', (e) => {
   if (e.data === 'version?' && e.source) e.source.postMessage({ version: VERSION });
 });
 // ignoreVary: a server that sends "Vary: Origin" (vite preview does) would otherwise hide the cached files offline.
+const kept = (request) => caches.match(request, { ignoreVary: true });
+async function fresh(e) {
+  const r = await fetch(e.request, { cache: 'no-cache' });
+  if (r.ok) {
+    const copy = r.clone();
+    e.waitUntil(caches.open(CACHE).then((c) => c.put(e.request, copy)));
+  }
+  return r;
+}
 self.addEventListener('fetch', (e) => {
-  if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
-  e.respondWith(
-    fetch(e.request, { cache: 'no-cache' })
-      .then((r) => {
-        if (r.ok) {
-          const copy = r.clone();
-          e.waitUntil(caches.open(CACHE).then((c) => c.put(e.request, copy)));
-        }
-        return r;
-      })
-      .catch(() => caches.match(e.request, { ignoreVary: true })),
-  );
+  const url = new URL(e.request.url);
+  if (e.request.method !== 'GET' || url.origin !== location.origin) return;
+  // a sealed card is named after what is in it, so a kept one is never out of date
+  const card = url.pathname.includes('/packs/');
+  e.respondWith(card ? kept(e.request).then((r) => r || fresh(e)) : fresh(e).catch(() => kept(e.request)));
 });

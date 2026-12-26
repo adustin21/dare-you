@@ -1,9 +1,12 @@
-/* The moments of the game: a bet locks in, points are won or lost. */
+/* The moments of the game: a bet locks in, coins are won or lost. */
+import * as Stakes from '../logic/stakes.js';
 import { $, $$, el } from './dom.js';
-import { badge } from './graphics.js';
-import { button, esc } from './html.js';
+import { bits } from './big-moment.js';
+import { CLIPS, outcomeArt } from './graphics.js';
+import { button, coins, esc, signed } from './html.js';
+import { showMetal } from './metal-screen.js';
 
-const ROLL_MS = 600; // the rating counts to its new value
+const ROLL_MS = 600; // the balance counts to its new value
 const HOLD_MS = 1600; // and stays coloured this long
 const RESULT_MS = 3500; // the result screen closes by itself
 const DOUBLE_MS = 450; // a second tap on Done must not close it
@@ -11,16 +14,24 @@ const TAP_MS = 300; // a longer press only pauses it
 const LEAVE_MS = 300;
 const GHOST_MS = 700; // the settled card is gone by then
 
-const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+export const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** Call after drawing: the cards of these bets land. The next redraw drops the class, so it never plays twice. */
 export function lockIn(ids) {
   for (const card of $$('#view-bets .card')) card.classList.toggle('locked', ids.includes(card.dataset.id));
 }
 
+/** A card you have just drawn, in its pack. */
+export function land(id) {
+  const tile = $(`.tile[data-ref="${id}"]`);
+  if (!tile) return;
+  tile.scrollIntoView({ block: 'center' });
+  tile.classList.add('landed');
+}
+
 let result = null; // the result screen that is open: { draw }
 
-export const resultOpen = () => !!$('dialog.result'); // also while it fades
+export const resultOpen = () => !!$('dialog.result, dialog.pull'); // also while it fades
 
 /** Draw now, or as soon as the result screen closes: until then the settled card keeps its place behind it. */
 export function afterResult(draw) {
@@ -133,19 +144,28 @@ function countdown(screen, bar, onEnd) {
   return () => cancelAnimationFrame(frame);
 }
 
+/** Where the coins went. back: the stake that is free again. */
+function coinsLine(won, delta, back, times, metal) {
+  if (!won) return delta ? `The ${coins(-delta, metal)} locked coins are gone.` : '';
+  const sum = back ? `Your ${coins(back, metal)} locked coins are back too.` : '';
+  return times > 1 ? `${sum}</p><p class="surprise">Surprise: winnings ×${times}` : sum;
+}
+
 /**
  * A full screen with how a bet ended. It opens from the button you pressed and closes by itself; a tap closes it sooner.
- * Then the settled card fades and the list closes the gap. text: { head, note }.
+ * Then the settled card fades and the list closes the gap. text: { head, note, back }, back: the stake that is free again.
  * Call before drawing, while the card is still on the page. Resolves when the screen has closed.
  */
-export function showOutcome(t, delta, { head, note }) {
+export function showOutcome(t, delta, { head, note, back = 0 }) {
   const won = t.status === 'won',
-    card = cardOf(t);
+    card = cardOf(t),
+    metal = shown?.metal; // still the one the bet was made in: a new one has its own screen after this
   const screen = document.createElement('dialog');
   screen.className = `result ${won ? 'won' : 'lost'}`;
-  screen.setAttribute('aria-labelledby', 'result-h');
-  screen.innerHTML = `<div class="result-b">${badge(won, delta)}<h2 id="result-h">${esc(head)}</h2>
-      <p><b>${esc(t.title)}</b>${note ? `<br>${esc(note)}` : ''}</p></div>
+  screen.setAttribute('aria-labelledby', 'result-v result-h');
+  screen.innerHTML = `<div class="result-b">${won ? bits() : ''}${outcomeArt(won)}
+      <div class="result-t"><span id="result-v" class="pull-tag">${esc(head)}</span><h2 id="result-h">${signed(delta, metal)}</h2>
+        <p><b>${esc(t.title)}</b>${note ? `<br>${esc(note)}` : ''}</p><p>${coinsLine(won, delta, back, t.surprise, metal)}</p></div></div>
     <div class="result-f"><m3e-linear-progress-indicator variant="${won ? 'wavy' : 'flat'}" dir="rtl" value="0" aria-hidden="true"></m3e-linear-progress-indicator>
       ${button('text', '', 'Continue')}</div>`;
   document.body.append(screen);
@@ -155,14 +175,8 @@ export function showOutcome(t, delta, { head, note }) {
   const box = from && from.getBoundingClientRect();
   const x = box ? box.left + box.width / 2 : innerWidth / 2,
     y = box ? Math.min(innerHeight, box.top + box.height / 2) : innerHeight / 2;
-  const mark = screen.querySelector('.badge'); // offsets, because its animation has already moved it
-  const vars = {
-    '--x': x,
-    '--y': y,
-    '--from-x': x - mark.offsetLeft - mark.offsetWidth / 2,
-    '--from-y': y - mark.offsetTop - mark.offsetHeight / 2,
-  };
-  for (const [name, value] of Object.entries(vars)) screen.style.setProperty(name, `${value}px`);
+  const vars = { ...CLIPS, '--x': `${x}px`, '--y': `${y}px` };
+  for (const [name, value] of Object.entries(vars)) screen.style.setProperty(name, value);
 
   return new Promise((resolve) => {
     const mine = { draw: null };
@@ -176,7 +190,7 @@ export function showOutcome(t, delta, { head, note }) {
       setTimeout(() => {
         screen.close();
         screen.remove();
-        resolve();
+        metalShown.then(resolve); // this bet may have brought you to the next metal
       }, LEAVE_MS);
     };
     const stop = countdown(screen, screen.querySelector('m3e-linear-progress-indicator'), close);
@@ -187,33 +201,47 @@ export function showOutcome(t, delta, { head, note }) {
   });
 }
 
-let shown = null; // { state, elo } on the page
+let shown = null; // { state, to, metal, all } on the page
 let frame, timer;
+let metalShown = Promise.resolve(); // until the screen for a new metal is closed
 
-/** The rating in the header. A change in the same state counts up or down; other data (an import, a reset) just appears. */
-export function showElo(state) {
-  const to = Math.round(state.user.elo),
+/**
+ * The balance in the header. A change in the same state counts up or down; other data (an import, a reset) just appears.
+ * Reaching the next metal opens its screen.
+ */
+export function showCoins(state) {
+  const to = Stakes.balance(state),
+    locked = Stakes.locked(state),
+    metal = Stakes.tier(state),
     before = shown;
-  if (before && before.state === state && before.elo === to) return; // also lets a running count finish
-  shown = { state, elo: to };
+  el.locked.textContent = locked ? `${coins(locked)} locked` : '';
+  el.coin.dataset.metal = metal.name;
+  if (before && before.state === state && before.to === to && before.metal === metal) return; // also lets a running count finish
+  shown = { state, to, metal, all: state.user.coins };
   cancelAnimationFrame(frame);
   clearTimeout(timer);
-  el.elo.classList.remove('up', 'down');
-  if (!before || before.state !== state || calm()) {
-    el.elo.textContent = to;
+  el.coins.classList.remove('up');
+  const same = before && before.state === state && before.metal === metal;
+  if (before && before.state === state && before.metal !== metal)
+    metalShown = showMetal(before.metal, metal, state.user.coins, el.coin.getBoundingClientRect());
+  if (!same || calm()) {
+    el.coins.textContent = coins(to);
     return;
   }
-  void el.elo.offsetWidth; // restarts the animation when two changes follow each other
-  el.elo.classList.add(to > before.elo ? 'up' : 'down');
+  if (state.user.coins > before.all) {
+    // won, not only unlocked
+    void el.coins.offsetWidth; // restarts the animation when two changes follow each other
+    el.coins.classList.add('up');
+  }
   const start = performance.now();
   const step = (now) => {
     const x = Math.min(1, Math.max(0, (now - start) / ROLL_MS));
-    el.elo.textContent = Math.round(before.elo + (to - before.elo) * (1 - (1 - x) ** 3));
+    el.coins.textContent = coins(before.to + (to - before.to) * (1 - (1 - x) ** 3));
     if (x < 1) frame = requestAnimationFrame(step);
   };
   frame = requestAnimationFrame(step);
   timer = setTimeout(() => {
-    el.elo.textContent = to; // in case the page was hidden and no frame ran
-    el.elo.classList.remove('up', 'down');
+    el.coins.textContent = coins(to); // in case the page was hidden and no frame ran
+    el.coins.classList.remove('up');
   }, HOLD_MS);
 }

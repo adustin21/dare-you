@@ -5,12 +5,14 @@ import * as Cat from '../logic/categorizer.js';
 import { MIN } from '../logic/dates.js';
 import * as Elo from '../logic/elo.js';
 import * as Session from '../logic/session.js';
+import * as Stakes from '../logic/stakes.js';
 import * as Tasks from '../logic/tasks.js';
 import * as Tree from '../logic/tree.js';
 import { pickCategory } from './category-picker.js';
 import { askDuration, endOfDay } from './deadline-picker.js';
 import { el, isTouch, toast } from './dom.js';
 import { chance, pct, readPath } from './html.js';
+import { askStake } from './keypad.js';
 import { autogrow, fitDock } from './layout.js';
 import { lockIn } from './motion.js';
 import { renderAll, setTab } from './render.js';
@@ -51,7 +53,12 @@ function moveChoices(before, drafts) {
 
 // ---------- cards ----------
 /** A draft in the shape the step functions expect from a parent task. */
-const draftParent = (e) => ({ title: e.title, path: e.path, estimateMin: e.estimateMin, bet: { weight: 1 } });
+const draftParent = (e) => ({
+  title: e.title,
+  path: e.path,
+  estimateMin: e.estimateMin,
+  bet: { weight: 1, size: 0, stake: 0, ...e.bet },
+});
 const asLoad = (e) => ({ title: e.title, path: e.path, estimateMin: e.estimateMin, end: e.end });
 
 function computeCards() {
@@ -59,30 +66,42 @@ function computeCards() {
     now = date.getTime();
   ui.eff = ui.analysis ? ui.analysis.drafts.map((d, i) => Analyze.finalize(d, ui.ov[i], state, date)) : [];
   const open = Tasks.others(state, now);
+  let slots = Stakes.freeSlots(state),
+    pledged = 0; // what the drafts above will lock
+  const refuse = (e, why) => {
+    e.ready = false;
+    e.missing.push(why);
+  };
   ui.eff.forEach((e, i) => {
+    const { stake, steps: rows = [] } = ui.ov[i] || {};
     e.bet = null;
     if (!e.ready) return;
+    if (slots < 1) return refuse(e, 'slot');
     if (e.abstain) {
       const spec = { habit: e.abstain.habit, start: e.start, end: e.end };
       const twin = (x) => x.ready && x.abstain && x.abstain.habit === spec.habit && x.start < e.end && x.end > e.start;
-      if (Abstain.clash(state, spec) || ui.eff.slice(0, i).some(twin)) {
-        e.ready = false;
-        e.missing.push('clash');
-        return;
-      }
-      e.bet = Abstain.offer(state, spec);
+      if (Abstain.clash(state, spec) || ui.eff.slice(0, i).some(twin)) return refuse(e, 'clash');
+      Object.assign(e, Abstain.offer(state, { ...spec, stake, pledged }));
+      if (!e.bet) return refuse(e, 'coins');
+      e.priced = (x) => Abstain.offer(state, { ...spec, stake: x, pledged: e.pledged }).bet;
+      e.pledged = pledged;
+      pledged += e.bet.size;
+      slots--;
       return;
     }
     // parallel: the other ready drafts in this batch compete for the same time
     const batch = ui.eff.filter((x, j) => j !== i && x.ready && !x.abstain).map(asLoad);
-    e.bet = Elo.computeBet(state, asLoad(e), now, open.concat(batch));
-    const rows = (ui.ov[i] || {}).steps || [],
-      parent = draftParent(e);
+    const odds = Elo.computeBet(state, asLoad(e), now, open.concat(batch)),
+      spread = rows.length ? Tasks.WITH_STEPS : 1;
+    e.range = Stakes.limits(state, odds.p, { pledged, spread });
+    if (!e.range) return refuse(e, 'coins');
+    e.priced = (x) => ({ ...odds, ...Stakes.price(state, odds.p, x, e.range.house) });
+    e.bet = e.priced(Stakes.pick(e.range, stake));
+    const parent = draftParent(e);
     e.steps = rows.length ? Tasks.plan(state, parent, rows, now, e.end).rows : null;
-    if (e.steps && Tasks.budget(state, parent, rows, now, e.end).over) {
-      e.ready = false;
-      e.missing.push('steps');
-    }
+    if (e.steps && Tasks.budget(state, parent, rows, now, e.end).over) return refuse(e, 'steps');
+    pledged += e.bet.size * spread;
+    slots--;
   });
 }
 
@@ -158,7 +177,14 @@ function placeOne(i, now) {
   const e = ui.eff[i];
   if (!e || !e.ready) return null;
   if (e.abstain) {
-    const spec = { raw: e.raw.trim(), title: e.title, habit: e.abstain.habit, start: e.start, end: e.end };
+    const spec = {
+      raw: e.raw.trim(),
+      title: e.title,
+      habit: e.abstain.habit,
+      start: e.start,
+      end: e.end,
+      stake: e.bet.size,
+    };
     return { e, learned: [], id: Abstain.create(state, spec, now).id };
   }
   const path = Tree.canonical(state.tree, e.path);
@@ -286,6 +312,13 @@ const sheetActions = {
       choices(i).sessionMin = +b.dataset.min;
       ui.dlOpen[i] = false;
     });
+    refreshCards();
+  },
+  async stake(i) {
+    const { bet, range, priced } = ui.eff[i];
+    const stake = await askStake({ p: chance(bet), range, now: bet.size, price: priced });
+    if (!stake) return;
+    choices(i).stake = stake;
     refreshCards();
   },
   async 'split-draft'(i) {

@@ -18,11 +18,12 @@ export const ui = {
   seq: 0, // number of the latest analysis; older ones are dropped
   ignored: new Set(), // tokens to treat as plain text
   splits: {}, // position in the text -> split here or not
-  ov: {}, // choices per draft: path, estimateMin, deadline, sessionMin, steps
+  ov: {}, // choices per draft: path, estimateMin, deadline, sessionMin, stake, steps
   estOpen: {},
   dlOpen: {},
   why: {}, // open panels per draft
   tab: 'bets',
+  pack: null, // id of the card pack you are looking at
   closed: new Set(), // folded categories
   openStep: null, // step whose actions are shown
   openDone: new Set(), // parents whose finished steps are shown

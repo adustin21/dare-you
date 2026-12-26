@@ -1,0 +1,90 @@
+[
+  {
+    "id": "stars",
+    "name": "Star cards",
+    "price": 500,
+    "back": "2e784a9b908e51e2.bin",
+    "cards": [
+      {
+        "id": "stars-01",
+        "file": "5919375e3a739ed2.bin"
+      },
+      {
+        "id": "stars-02",
+        "file": "d9273f65d2a43fe4.bin"
+      },
+      {
+        "id": "stars-03",
+        "file": "606b59497d9fdcf0.bin"
+      },
+      {
+        "id": "stars-04",
+        "file": "af0ea2f46592f9e4.bin"
+      },
+      {
+        "id": "stars-05",
+        "file": "9a1b4e1969d80249.bin"
+      },
+      {
+        "id": "stars-06",
+        "file": "726365e57f2b623a.bin"
+      },
+      {
+        "id": "stars-07",
+        "file": "7ac063e291bf4301.bin"
+      },
+      {
+        "id": "stars-08",
+        "file": "8175591216450135.bin"
+      },
+      {
+        "id": "stars-09",
+        "file": "b43f2e132cd8c810.bin"
+      },
+      {
+        "id": "stars-10",
+        "file": "7e5e0529c277dbe2.bin"
+      },
+      {
+        "id": "stars-11",
+        "file": "fe0c17d939a2e074.bin"
+      },
+      {
+        "id": "stars-12",
+        "file": "226ee2fb5c8acdbd.bin"
+      },
+      {
+        "id": "stars-13",
+        "file": "995696bf156b9166.bin"
+      },
+      {
+        "id": "stars-14",
+        "file": "d7a5ccb5fb7de64c.bin"
+      },
+      {
+        "id": "stars-15",
+        "file": "6f5fd2e561f6d306.bin"
+      },
+      {
+        "id": "stars-16",
+        "file": "276014ccadbded4d.bin"
+      },
+      {
+        "id": "stars-17",
+        "file": "9d8bdae184fda56d.bin"
+      },
+      {
+        "id": "stars-18",
+        "file": "f530bcefdca01751.bin"
+      },
+      {
+        "id": "stars-19",
+        "file": "9d5d7d4a3c809bf1.bin"
+      },
+      {
+        "id": "stars-20",
+        "file": "5c766528f044b748.bin"
+      }
+    ]
+  }
+]

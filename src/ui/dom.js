@@ -3,12 +3,19 @@ export const $ = (s) => document.querySelector(s);
 export const $$ = (s) => [...document.querySelectorAll(s)];
 
 export const el = {
-  elo: $('#elo'),
-  spark: $('#spark'),
+  coin: $('#coin'),
+  coins: $('#coins'),
+  locked: $('#locked'),
   pill: $('#session-pill'),
   main: $('#main'),
   side: $('#side-tree'),
-  views: { bets: $('#view-bets'), sparks: $('#view-sparks'), history: $('#view-history'), tree: $('#view-tree') },
+  views: {
+    bets: $('#view-bets'),
+    sparks: $('#view-sparks'),
+    cards: $('#view-cards'),
+    history: $('#view-history'),
+    tree: $('#view-tree'),
+  },
   dock: $('#dock'),
   sheet: $('#sheet'),
   input: $('#input'),

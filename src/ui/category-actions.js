@@ -10,6 +10,7 @@ import { esc, field } from './html.js';
 import { icon } from './icons.js';
 import { commit } from './render.js';
 import { state, ui } from './state.js';
+import { treeHelp } from './view-tree.js';
 
 const ACTIONS = [
   ['add', 'Add subcategory'],
@@ -148,6 +149,8 @@ export async function openCategory(path) {
     toast(err.message);
   }
 }
+
+export const openTreeHelp = () => dialog(head('What the numbers mean') + treeHelp(), {});
 
 export async function addRootCategory() {
   const names = await askText('New category', '', 'Category, Category / Subcategory');

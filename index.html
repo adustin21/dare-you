@@ -19,13 +19,13 @@
     <link rel="icon" href="icon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="/src/css/tokens.css" />
     <link rel="stylesheet" href="/src/css/style.css" />
+    <link rel="stylesheet" href="/src/css/cards.css" />
   </head>
   <body>
     <header class="top">
-      <div class="elo" title="Your rating">
-        <span class="elo-label">Elo</span>
-        <b id="elo">1200</b>
-        <svg id="spark" width="64" height="20" viewBox="0 0 64 20" aria-hidden="true"></svg>
+      <div class="coins" title="Your coins">
+        <span id="coin" class="metal"></span>
+        <span class="coins-n"><b id="coins"></b><small id="locked"></small></span>
       </div>
       <m3e-button id="session-pill" class="btn session" variant="tonal" size="small"></m3e-button>
     </header>
@@ -35,6 +35,7 @@
     <main id="main">
       <section id="view-bets" class="view"></section>
       <section id="view-sparks" class="view" hidden></section>
+      <section id="view-cards" class="view" hidden></section>
       <section id="view-history" class="view" hidden></section>
       <section id="view-tree" class="view" hidden></section>
       <aside id="side-tree" class="side"></aside>
@@ -59,6 +60,7 @@
       <nav class="tabs" aria-label="Main">
         <button data-tab="bets" class="on" type="button" data-icon="casino">Bets</button>
         <button data-tab="sparks" type="button" data-icon="bolt">Sparks</button>
+        <button data-tab="cards" type="button" data-icon="star">Cards</button>
         <button data-tab="history" type="button" data-icon="history">History</button>
         <button data-tab="tree" type="button" data-icon="account_tree">Tree</button>
       </nav>

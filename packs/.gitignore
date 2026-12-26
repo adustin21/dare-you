@@ -1,0 +1,3 @@
+# The plain cards stay out of the repository, which anyone can read. `npm run packs open` brings them back from public/packs.
+*
+!.gitignore
