@@ -94,9 +94,9 @@ export function finalize(d, ov, state, now) {
   // { in: minutes } stays relative until the bet is taken
   if (ov.deadline !== undefined) {
     const dl = ov.deadline;
-    e.deadline = !dl ? null : new Date(dl.in ? now.getTime() + dl.in * MIN : dl);
+    const start = Math.max(now.getTime(), e.abstain && e.abstain.from ? e.abstain.from.getTime() : 0);
+    e.deadline = !dl ? null : new Date(dl.in ? start + dl.in * MIN : dl);
     e.inherited = false;
-    if (e.abstain) e.abstain = { ...e.abstain, from: null };
   }
   if (e.abstain) return finalizeAbstain(e, now);
   if (ov.estimateMin) {

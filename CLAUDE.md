@@ -41,6 +41,7 @@ Native ES modules, named exports only. `src/main.js` is the page's only entry po
 
 ## Rules that are easy to break
 - **User data** is in localStorage under `dareyou.v4`. The older `dareyou.v1` is only read, never written: a tab still running an old version would overwrite newer data. For the same reason, a new data version needs a new key. When its shape changes, raise `version` in `store.js`, add a migration and a test. Never drop old data.
+- **TEMPORARY, remove before anyone else uses the app: no backward compatibility needed.** The app runs only on the owner's phone, so don't write migrations or keep support for old versions and data shapes; this overrides "User data" above. Still warn the owner when a change makes saved data or an installed version stop working, before it ships, and remind them at every release that this rule is still here and must go later.
 - **Two ratings:** `user.elo` is the visible score with penalties; `user.skill` is hidden, plain Elo, and the only one that sets the odds. Using one for both makes the odds spiral down.
 - **Losing costs `k * max(p, 1 - p)`** on purpose: ignoring a warning must hurt. Bets store the stakes the user was shown.
 - **Steps share a fixed pool** of the parent's stake, so splitting can't farm points. Change steps through `Tasks.editSteps`.

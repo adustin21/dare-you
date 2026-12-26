@@ -40,6 +40,75 @@ test('a later day on its own is the whole day, "until" a day starts now', () => 
   expect(read("I won't smoke until tomorrow").abstain.from).toBe(null);
 });
 
+// a start: "after", "from"
+const finalize = (text, now = NOW, choices = {}) => {
+  const s = Model.fresh();
+  return Analyze.finalize(Analyze.analyzeLocal(text, s, { now }).drafts[0], choices, s, now);
+};
+const clockAt = (h, m = 0) => Dates.at(NOW, h, m);
+
+test.each([
+  // no end given: it depends on the part of the day
+  ["I won't smoke after 11:00", at(0, 11, 0), at(0, 18, 0)],
+  ['no coffee after 2pm tomorrow', at(1, 14, 0), at(1, 18, 0)],
+  ['no coffee tomorrow after 2pm', at(1, 14, 0), at(1, 18, 0)],
+  ['no coffee after 14:59', at(0, 14, 59), at(0, 18, 0)],
+  ['no coffee after 3pm', at(0, 15, 0), at(0, 23, 59)],
+  ['no coffee from 18:59', at(0, 18, 59), at(0, 23, 59)],
+  ['no coffee after 7pm', at(0, 19, 0), at(1, 6, 0)],
+  ["I won't eat after 9pm", at(0, 21, 0), at(1, 6, 0)],
+  ['no food starting at 9pm', at(0, 21, 0), at(1, 6, 0)],
+  ['no phone tonight after 10pm', at(0, 22, 0), at(1, 6, 0)],
+  ['no phone after 30 min', T0 + 0.5 * H, at(0, 18, 0)],
+  // with an end
+  ['no phone after 10pm until 7am', at(0, 22, 0), at(1, 7, 0)],
+  ['no phone until 7am after 10pm', at(0, 22, 0), at(1, 7, 0)],
+  ['no phone from 13:00 to 17:00', at(0, 13, 0), at(0, 17, 0)],
+  ['no phone after 9pm for 2 hours', at(0, 21, 0), at(0, 23, 0)],
+  ['no sugar after 9pm until friday', at(0, 21, 0), at(3, 23, 59)],
+  ['no sugar from friday for 3 days', at(3, 0, 0), at(6, 0, 0)],
+  ['no games from monday to friday', at(6, 0, 0), at(10, 23, 59)],
+  ['no phone from tomorrow until friday', at(1, 0, 0), at(3, 23, 59)],
+  // over for today: the next one
+  ['no phone after 1am', at(1, 1, 0), at(1, 6, 0)],
+  ['no coffee after 8am until 9am', at(1, 8, 0), at(1, 9, 0)],
+])('%s', (text, start, end) => {
+  const e = finalize(text);
+  expect([new Date(e.start), new Date(e.end)]).toEqual([new Date(start), new Date(end)]);
+  expect(e.ready).toBe(true);
+  expect(e.title).not.toMatch(/after|from|starting|until|\bto$/i);
+});
+
+test('typed after the start: it begins now', () => {
+  const e = finalize("I won't eat after 9pm", clockAt(22));
+  expect([e.start, e.end]).toEqual([at(0, 22, 0), at(1, 6, 0)]);
+  const late = finalize('no coffee after 2pm', clockAt(20)); // its end has passed
+  expect([late.start, late.end]).toEqual([at(1, 14, 0), at(1, 18, 0)]);
+});
+
+test('a start without a clock time needs an end, and picking one keeps the start', () => {
+  const e = finalize('no sweets after friday');
+  expect([e.title, e.start, e.missing]).toEqual(['No sweets', at(4, 0, 0), ['period']]);
+  expect(finalize('no sweets from friday').start).toBe(at(3, 0, 0));
+  const picked = finalize('no sweets after friday', NOW, { deadline: { in: 180 } });
+  expect([picked.start, picked.end]).toEqual([at(4, 0, 0), at(4, 3, 0)]);
+  const longer = finalize("I won't eat after 9pm", NOW, { deadline: at(0, 23, 59) });
+  expect([longer.start, longer.end]).toEqual([at(0, 21, 0), at(0, 23, 59)]);
+});
+
+test('"after" and "from" without a time stay in the title', () => {
+  const e = finalize("I won't smoke after lunch");
+  expect([e.title, e.missing]).toEqual(["Don't smoke after lunch", ['period']]);
+  expect(finalize('no food from the canteen today').title).toBe('No food from the canteen');
+});
+
+test('the chip of a start turns it back into text', () => {
+  const token = read("I won't eat after 9pm").tokens.find((t) => t.type === 'time');
+  expect(token.text).toBe('after 9pm');
+  const back = read("I won't eat after 9pm", { ignored: new Set([token.key]) });
+  expect([back.title, back.deadline]).toEqual(["Don't eat after 9pm", null]);
+});
+
 test.each([
   "don't forget to call mom today",
   'stop by the shop at 5pm',

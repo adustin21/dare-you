@@ -246,6 +246,8 @@ function stepList(steps) {
 // ---------- a draft of an abstain bet ----------
 function abstainCard(e, i, ui, now) {
   const option = (label, attrs) => ({ label, attrs: `data-act="set-dl" data-i="${i}" ${attrs}` });
+  const later = e.start > now.getTime(),
+    today = Dates.sameDay(new Date(e.start), now);
   const options =
     choiceBar('For some hours', [
       option('1h', 'data-in="60"'),
@@ -253,18 +255,16 @@ function abstainCard(e, i, ui, now) {
       option('6h', 'data-in="360"'),
     ]) +
     choiceBar('For some days', [
-      option('today', 'data-eod="0"'),
+      ...(today ? [option('today', 'data-eod="0"')] : []),
       option('3 days', 'data-in="4320"'),
       option('a week', 'data-in="10080"'),
     ]);
-  const later = e.end && e.start > now.getTime();
-  const chip = e.end
-    ? draftChip(
-        `chip dl ${e.ready ? '' : 'warn'}`,
-        'toggle-dl',
-        i,
-        `${icon('event')}${later ? `${esc(fmtWhen(e.start, now))} to ${esc(fmtWhen(e.end, now))}` : `until ${esc(fmtWhen(e.end, now))}`}`,
-      )
+  const end =
+    e.end &&
+    (later && Dates.sameDay(new Date(e.start), new Date(e.end)) ? Dates.hm(new Date(e.end)) : fmtWhen(e.end, now));
+  const period = [later && `from ${fmtWhen(e.start, now)}`, end && `until ${end}`].filter(Boolean).join(' ');
+  const chip = period
+    ? draftChip(`chip dl ${e.ready ? '' : 'warn'}`, 'toggle-dl', i, `${icon('event')}${esc(period)}`)
     : '';
   const b = e.bet;
   const parts =

@@ -254,19 +254,79 @@ const DAYS = [
     },
   ],
 ];
-const UNTIL = /^(?:until|till|til|by|before)\b/i;
+const UNTIL = /^(?:until|till|til|by|before|to)\b/i;
+
+// "after 9pm", "from friday": up to where the end begins
+const BEGIN = /(?<!\b(?:until|till|til)\s+)\b(after|from|starting(?:\s+(?:at|from|on|in))?)\s+/gi;
+const TO_TIME = /^to\s+(?:\d|(?:next\s+)?(?:mon|tue|wed|thu|fri|sat|sun)|today|tomorrow|noon|midnight)/i;
+const END = /\b(?:until|till|til|to|before|for)\b/i;
+
+/** Where an abstain bet starts: { after, date, time, rel }, or null when no time follows ("after lunch"). */
+function scanBegin(ctx, now) {
+  const whole = ctx.m;
+  for (const m of whole.matchAll(BEGIN)) {
+    const from = m.index + m[0].length,
+      stop = whole.slice(from).search(END),
+      to = stop < 0 ? whole.length : from + stop;
+    const had = ctx.tokens.length;
+    ctx.m = mask(mask(whole, 0, from), to, whole.length);
+    const rel = scan(ctx, 'time', [
+      [new RegExp(`^\\s*(${DUR_SRC})`, 'iu'), (x) => ({ min: durMin(x[1]), noAbsorb: true })],
+    ]);
+    const date = rel ? null : scan(ctx, 'date', datePatterns(now)),
+      time = rel ? null : scan(ctx, 'time', TIME_PATTERNS);
+    const found = [rel, date, time].filter(Boolean).sort((a, b) => a.start - b.start);
+    ctx.m = whole;
+    // the time must follow directly: "from the canteen today" is no start
+    if (found.length && !whole.slice(from, found[0].start - ctx.off).trim()) {
+      found[0].start = ctx.off + m.index;
+      found[0].text = ctx.src.slice(m.index, found[0].end - ctx.off);
+      for (const t of found) ctx.m = mask(ctx.m, t.start - ctx.off, t.end - ctx.off);
+      // "from 13:00 to 17:00": this "to" is an "until"; "by" is as long and belongs to the time that follows
+      if (TO_TIME.test(whole.slice(to))) ctx.m = ctx.m.slice(0, to) + 'by' + ctx.m.slice(to + 2);
+      return { after: /^after/i.test(m[1]), date, time, rel };
+    }
+    ctx.tokens.splice(had, ctx.tokens.length, ...ctx.tokens.slice(had).filter((t) => t.ignored));
+  }
+  return null;
+}
+
+/** Start and end of an abstain bet that has a start. date, time and d.estimateMin: what the rest of the sentence says. */
+function periodFrom(begin, d, date, time, now) {
+  const endDay = date && UNTIL.test(date.text.trim()) ? date.value.date : null, // "until friday"; otherwise it is the day of the start
+    day = begin.date || (endDay ? null : date);
+  const clock = begin.time ? [begin.time.value.h, begin.time.value.m] : day && day.value.defTime;
+  let from, end;
+  if (begin.rel) from = new Date(now.getTime() + begin.rel.value.min * MIN);
+  else if (clock) from = Dates.at(day ? day.value.date : now, ...clock);
+  else from = Dates.sod(Dates.addDays(day.value.date, begin.after ? 1 : 0));
+
+  if (endDay) {
+    end = Dates.at(endDay, ...(time ? [time.value.h, time.value.m] : [23, 59]));
+    if (end <= from && /mon|tue|wed|thu|fri|sat|sun/i.test(date.text)) end = Dates.addDays(end, 7); // the friday after that monday
+  } else if (time) {
+    end = Dates.at(from, time.value.h, time.value.m);
+    if (end <= from) end = Dates.addDays(end, 1);
+  } else if (d.estimateMin != null) end = new Date(from.getTime() + d.estimateMin * MIN);
+  else end = clock || begin.rel ? Abstain.usualEnd(from) : null;
+
+  if (end && end <= now && !day && !endDay) [from, end] = [Dates.addDays(from, 1), Dates.addDays(end, 1)]; // over for today
+  return { from, end };
+}
 
 /** Title and period of an abstain bet. "Tomorrow" is that whole day; "until tomorrow" starts now. */
-function finishAbstain(d, ctx, { lead }, { date, time }, now) {
-  if (d.estimateMin != null && !d.deadline) d.deadline = new Date(now.getTime() + d.estimateMin * MIN);
+function finishAbstain(d, ctx, { lead }, { date, time, begin }, now) {
+  const period = begin && periodFrom(begin, d, date, time, now);
+  if (period) d.deadline = period.end;
+  else if (d.estimateMin != null && !d.deadline) d.deadline = new Date(now.getTime() + d.estimateMin * MIN);
   d.estimateMin = null;
-  let from = null;
-  if (date && !time) {
+  let from = period ? period.from : null;
+  if (!period && date && !time) {
     if (/tonight|evening/i.test(date.text)) d.deadline = Dates.at(date.value.date, 23, 59);
     const day = Dates.sod(date.value.date);
     if (day > now && !UNTIL.test(date.text.trim())) from = day;
   }
-  d.hasTime = !!d.deadline;
+  d.hasTime = !!(d.deadline || period);
   const rest = cleanTitle(ctx.m, new Set()),
     typed = ctx.src.includes(rest) ? rest : rest.charAt(0).toLowerCase() + rest.slice(1);
   d.title = rest && `${lead} ${typed}`;
@@ -353,7 +413,8 @@ export function parseClause(src, off, now, tree, opts) {
   ]);
   if (cat) d.explicit = resolveCategory(cat.value.segs, tree);
 
-  const abstain = scan(ctx, 'abstain', ABSTAIN);
+  const abstain = scan(ctx, 'abstain', ABSTAIN),
+    begin = abstain && scanBegin(ctx, now);
 
   // 2. explicit estimate: "~2h", "for 45 min", "takes 1h"
   const est = scan(ctx, 'estimate', [
@@ -417,7 +478,7 @@ export function parseClause(src, off, now, tree, opts) {
   }
 
   // 5. title = whatever is left
-  if (abstain) finishAbstain(d, ctx, abstain.value, { date, time }, now);
+  if (abstain) finishAbstain(d, ctx, abstain.value, { date, time, begin }, now);
   else d.title = cleanTitle(ctx.m, verbs);
   d.tokens.sort((a, b) => a.start - b.start);
   return d;

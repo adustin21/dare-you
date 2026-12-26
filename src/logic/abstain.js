@@ -3,6 +3,7 @@
  * a slip costs that segment only. segs: { start, end, status: open | clean | slip | void, delta?, at?, reason?, seen? }
  * run: clean segments in a row, halved by a slip. habit: what is avoided, as a key for its own record.
  */
+import * as Dates from './dates.js';
 import * as Elo from './elo.js';
 import * as Model from './model.js';
 import * as Phrase from './phrase.js';
@@ -23,6 +24,14 @@ export const habit = (text) =>
     .map((x) => x.t)
     .sort()
     .join(' ') || Phrase.norm(text);
+
+/** The end of a period that only has a start: 18:00, the end of the day, or 6:00 after an evening or in the night. */
+export function usualEnd(start) {
+  const h = start.getHours();
+  if (h < 5) return Dates.at(start, 6, 0);
+  if (h < 15) return Dates.at(start, 18, 0);
+  return h < 19 ? Dates.at(start, 23, 59) : Dates.at(Dates.addDays(start, 1), 6, 0);
+}
 
 /** An hour each up to 6 hours, half a day up to 3 days, otherwise a day. Equal, so there is no short last one. */
 export function segments(start, end) {
