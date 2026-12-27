@@ -50,7 +50,6 @@ export function onSessionButton() {
 }
 
 // ---------- time passes ----------
-const LAST_MS = 10000; // the end of a countdown looks urgent
 let missed = []; // ran out while a result was open: the sheet asks at the next check
 
 /** Settle what ran out. Runs every 15 seconds, and at once when a countdown reaches zero. */
@@ -74,7 +73,7 @@ export function checkDeadlines() {
       4000,
     );
   }
-  if (abstains.due.length && !due.length) toast(`“${abstains.due[0].title}”: still clean?`, 4000);
+  if (abstains.due.length && !due.length) toast(`“${abstains.due[0].title}”: did you hold out?`, 4000);
   if (abstains.ended.length) toast(`No answer on “${abstains.ended[0].title}”, so I win that one.`, 4000);
   for (const x of sparks.settled) {
     if (closeCountdown() || canSettleUp()) showSpark(x);
@@ -97,7 +96,7 @@ export function updateClocks() {
   for (const n of $$('[data-down]')) {
     const left = Math.max(0, +n.dataset.end - now);
     n.textContent = clock(left);
-    n.classList.toggle('last', left <= LAST_MS);
+    n.classList.toggle('last', left <= +n.dataset.last);
   }
   moveCountdowns();
   for (const n of $$('[data-bar]')) {

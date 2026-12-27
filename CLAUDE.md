@@ -40,6 +40,7 @@ Native ES modules, named exports only. `src/main.js` is the page's only entry po
 - `motion.js`: a bet locking in, the full-screen result when one is settled (`showOutcome`; it closes on a timer, and `afterResult` holds redraws until then), and the balance counting up or down.
 - `graphics.js`: the badges and the pictures on empty screens, as inline SVG coloured by CSS. `settle-up.js`: the sheet when time is up.
 - `keypad.js`: the number pad, and choosing a stake on it. `card-files.js` fetches and opens sealed cards, `card-reveal.js` is the full-screen draw. `metal-screen.js`: the screen for reaching silver or gold, opened by `showCoins`. Both play through `big-moment.js`, with the timing in `cards.css`.
+- `wake-lock.js`: keeps the screen on while the full-screen countdown of a spark is open.
 - `dialogs.js`: `dialog`, and `ask*` for questions that return a promise.
 
 `src/css/`: `tokens.css`, `style.css` and `cards.css`.

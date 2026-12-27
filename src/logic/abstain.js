@@ -152,7 +152,7 @@ function finish(state, a, now, reason) {
   if (reason) a.reason = reason;
 }
 
-/** "Still clean": the oldest waiting segment, or all of them. */
+/** "I held out": the oldest waiting segment, or all of them. */
 export function clean(state, a, now, all) {
   const list = due(a, now);
   if (!list.length) throw new Error('Nothing to check in yet');

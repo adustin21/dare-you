@@ -26,15 +26,15 @@ function card(a, now) {
       : '';
   const s = waiting[0];
   const status = s
-    ? `<div class="due-h">Still clean?</div>
+    ? `<div class="due-h">Did you hold out?</div>
        <div class="meta">${esc(fmtWhen(s.start, now))} to ${esc(fmtWhen(s.end, now))}. No answer within a day counts as a slip.</div>`
     : `<m3e-linear-progress-indicator class="bar" variant="flat" value="${((done / a.segs.length) * 100).toFixed(1)}"
          aria-label="${done} of ${a.segs.length} parts clean"></m3e-linear-progress-indicator>${check}`;
   const many = waiting.length > 1;
   const buttons = s
-    ? act('outlined end', 'abs-slip', a, 'Slipped') +
-      (many ? act('text', 'abs-clean', a, 'Clean') : '') +
-      act('filled', many ? 'abs-all' : 'abs-clean', a, many ? `All ${waiting.length} clean` : 'Still clean')
+    ? act('outlined end', 'abs-slip', a, 'I slipped') +
+      (many ? act('text', 'abs-clean', a, 'Yes') : '') +
+      act('filled', many ? 'abs-all' : 'abs-clean', a, many ? `Yes, all ${waiting.length}` : 'I held out')
     : Abstain.slippable(a, now)
       ? act('outlined end', 'abs-slip', a, 'I slipped')
       : started
@@ -50,13 +50,11 @@ function card(a, now) {
       ${buttons ? `<div class="act-row">${buttons}</div>` : ''}</article>`;
 }
 
-/** Open ones, those that wait for an answer first. */
-export function abstainCards(state, now) {
-  const at = (a) => (a.segs.find((s) => s.status === 'open') || a).end;
-  const open = Abstain.open(state).sort((x, y) => at(x) - at(y));
-  if (!open.length) return '';
-  return `<h2>Holding out <span class="count">${open.length}</span></h2>` + open.map((a) => card(a, now)).join('');
-}
+/** Open ones as { at, html }, the soonest first. at: when the next part ends, or ended if it waits for an answer. */
+export const abstainCards = (state, now) =>
+  Abstain.open(state)
+    .map((a) => ({ at: (a.segs.find((s) => s.status === 'open') || a).end, html: card(a, now) }))
+    .sort((x, y) => x.at - y.at);
 
 /** For the history: { at, html } for each finished one. */
 export const settledAbstains = (state, now) =>

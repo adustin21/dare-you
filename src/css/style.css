@@ -1738,6 +1738,18 @@ dialog.result.going:has(.last) {
   background: var(--dy-color-odds-against);
   color: var(--dy-color-on-odds-against);
 }
+/* once a second; both colours stand out from the button */
+dialog.result.going:has(.long.last) {
+  animation:
+    reveal var(--md-sys-motion-slow-spatial),
+    blink 1000ms step-end infinite;
+}
+@keyframes blink {
+  50% {
+    background: var(--md-sys-color-inverse-surface);
+    color: var(--md-sys-color-inverse-on-surface);
+  }
+}
 .going .result-b p {
   font: var(--md-sys-typescale-title-large);
 }

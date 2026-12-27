@@ -10,6 +10,7 @@ import { moveCountdowns, showOutcome } from './motion.js';
 import { commit, setTab } from './render.js';
 import { save, state } from './state.js';
 import { countdownScreen } from './view-sparks.js';
+import { keepAwake, letSleep } from './wake-lock.js';
 
 const DOUBLE_MS = 450; // a second tap on "Take the bet" must not press "I started"
 
@@ -179,6 +180,7 @@ export function openCountdown() {
   });
   document.body.append(screen);
   screen.showModal();
+  keepAwake();
   moveCountdowns();
 }
 
@@ -188,6 +190,7 @@ export function closeCountdown() {
   screen.close();
   screen.remove();
   screen = null;
+  letSleep();
   return true;
 }
 

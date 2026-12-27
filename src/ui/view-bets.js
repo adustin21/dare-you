@@ -183,15 +183,16 @@ export function betsView(state, now, view) {
   view = view || { openDone: new Set() };
   const open = state.tasks.filter(isOpen);
   const abstains = abstainCards(state, now);
-  if (!open.length) return abstains || emptyView(state);
+  if (!open.length && !abstains.length) return emptyView(state);
 
   const live = (t) => isOpen(t) || Tasks.steps(state, t.id).some(live);
   const soonest = (t) =>
     Math.min(isOpen(t) ? Session.taskEnd(state, t) : Infinity, ...Tasks.steps(state, t.id).map(soonest));
+  const byTime = (a, b) => a.at - b.at;
   const order = (list) =>
     list
       .map((t) => ({ t, at: soonest(t) }))
-      .sort((a, b) => a.at - b.at)
+      .sort(byTime)
       .map((x) => x.t);
 
   const stepsOf = (parent) => {
@@ -210,9 +211,23 @@ export function betsView(state, now, view) {
         )}</ul>`;
   };
   const card = (t) => (isOpen(t) ? openCard(state, t, now, stepsOf(t)) : settledCard(state, t, stepsOf(t)));
+  const countOpen = (t) => Tasks.steps(state, t.id).reduce((n, s) => n + countOpen(s), isOpen(t) ? 1 : 0);
+  const tasks = order(rootsOf(state, open)).map((t) => ({ at: soonest(t), n: countOpen(t), html: card(t) }));
+  const section = (name, list) =>
+    list.length
+      ? `<h2>${name} <span class="count">${list.reduce((n, x) => n + (x.n || 1), 0)}</span></h2>` +
+        list.map((x) => x.html).join('')
+      : '';
+  const waits = (x) => x.at <= now,
+    runs = (x) => !waits(x);
+  // what waits for an answer comes first, whatever kind of bet it is; it counts cards, not their steps
+  const waiting = [...tasks, ...abstains]
+    .filter(waits)
+    .sort(byTime)
+    .map(({ html }) => ({ html }));
   return (
-    `<h2>Open bets <span class="count">${open.length}</span></h2>` +
-    order(rootsOf(state, open)).map(card).join('') +
-    abstains
+    section('Waiting for you', waiting) +
+    section('Open bets', tasks.filter(runs)) +
+    section('Holding out', abstains.filter(runs))
   );
 }

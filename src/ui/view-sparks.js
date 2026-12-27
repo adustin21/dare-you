@@ -12,9 +12,14 @@ const act = (cls, name, x, label, iconName) =>
 const sparkLine = ({ title, windowMin }) =>
   `I'll start <b>${esc(title)}</b> within <b>${fmtSpan(Sparks.seconds(windowMin))}</b>.`;
 
+/** The end of a countdown looks urgent; a longer one also blinks on the whole screen (.long in style.css). */
+const LAST_MS = 10000,
+  LAST_LONG_MS = 15000;
+const isLong = (x) => Sparks.seconds(x.windowMin) > 60;
+
 /** Time left and a bar whose plain part, the time left, shrinks towards the stop on the left (dir) while the used time grows in as a wave: updateClocks in session-actions.js updates every [data-down], moveCountdowns every [data-count]. */
 const time = (x, now) =>
-  `<div class="spark-clock" role="timer" data-down data-end="${Sparks.endOf(x)}">${clock(Math.max(0, Sparks.endOf(x) - now))}</div>`;
+  `<div class="spark-clock ${isLong(x) ? 'long' : ''}" role="timer" data-down data-last="${isLong(x) ? LAST_LONG_MS : LAST_MS}" data-end="${Sparks.endOf(x)}">${clock(Math.max(0, Sparks.endOf(x) - now))}</div>`;
 const bar = (x, now) =>
   `<m3e-linear-progress-indicator class="bar" variant="wavy" dir="rtl" aria-hidden="true" data-count data-start="${x.createdAt}"` +
   ` data-end="${Sparks.endOf(x)}" value="${(((now - x.createdAt) / (Sparks.endOf(x) - x.createdAt)) * 100).toFixed(1)}"></m3e-linear-progress-indicator>`;
