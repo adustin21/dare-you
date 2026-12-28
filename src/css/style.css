@@ -1738,11 +1738,11 @@ dialog.result.going:has(.last) {
   background: var(--dy-color-odds-against);
   color: var(--dy-color-on-odds-against);
 }
-/* once a second; both colours stand out from the button */
+/* fades there and back once a second, loudest on the beat; both colours stand out from the button, and the text from every shade between them */
 dialog.result.going:has(.long.last) {
   animation:
     reveal var(--md-sys-motion-slow-spatial),
-    blink 1000ms step-end infinite;
+    blink 1000ms ease-in-out infinite;
 }
 @keyframes blink {
   50% {
