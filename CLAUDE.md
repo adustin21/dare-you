@@ -31,6 +31,7 @@ Native ES modules, named exports only. `src/main.js` is the page's only entry po
 - `parser.js` finds dates and estimates, `phrase.js` reads the sentence, `categorizer.js` ranks categories, `vocab.js` holds the verbs they share.
 - `tree.js`: categories. `tasks.js`: steps, attempts, extending, splitting. `elo.js`: odds. `stakes.js`: coins: how much you can stake, what a bet pays, debt, metals; the only place that changes them. `cards.js`: card packs, listed in `packs.json` (generated). `seal.js`: scrambling and opening the card files. `session.js`: sessions and expiry.
 - `sparks.js`: short bets on starting, won by pressing "I started" before the countdown ends. `abstain.js`: "I won't do X until...", cut into segments that share the stake and are settled one by one. Both have their own lists in the state, not `state.tasks`.
+- `suggest.js`: Claude's bets. Reads a pasted block (`{ "dareyou": "bets/1", "bets": [...] }`, a spark first), prices every bet with the app's own odds, places the ones you keep with `source: 'claude'`, and writes the categories export (`categories/1`) Claude reads. A new block version gets a new number; never read one you don't know.
 - `model.js`: the shape of new data. `store.js`: saving, export and import.
 
 **`src/ui/`**
@@ -42,6 +43,7 @@ Native ES modules, named exports only. `src/main.js` is the page's only entry po
 - `keypad.js`: the number pad, and choosing a stake on it. `card-files.js` fetches and opens sealed cards, `card-reveal.js` is the full-screen draw. `metal-screen.js`: the screen for reaching silver or gold, opened by `showCoins`. Both play through `big-moment.js`, with the timing in `cards.css`.
 - `wake-lock.js`: keeps the screen on while the full-screen countdown of a spark is open.
 - `dialogs.js`: `dialog`, and `ask*` for questions that return a promise.
+- `suggest-actions.js`: the "Claude's bets" button on the Bets tab (reads the clipboard, or a paste box), the list with odds, a stake slider per bet and one button to take them, and "Export categories" in the settings.
 
 `src/css/`: `tokens.css`, `style.css` and `cards.css`.
 

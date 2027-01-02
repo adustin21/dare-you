@@ -33,6 +33,7 @@ export function fresh() {
     abstains: [], // bets on not doing something, see abstain.js
     cards: {}, // card id -> how many, see cards.js
     sessions: [],
+    suggestions: [], // blocks of Claude's bets you looked at: { at, offered, taken }, see suggest.js
     settings: {}, // noSurprise
   };
   return s;

@@ -19,6 +19,7 @@ import { readPath } from './ui/html.js';
 import { icon } from './ui/icons.js';
 import { watchLayout } from './ui/layout.js';
 import { renderAll, setTab } from './ui/render.js';
+import { exportCategories, openSuggestions } from './ui/suggest-actions.js';
 import { checkDeadlines, onSessionButton, updateClocks } from './ui/session-actions.js';
 import { save, state, ui } from './ui/state.js';
 import { watchForUpdates } from './ui/updates.js';
@@ -36,6 +37,8 @@ const pageActions = {
   wizard,
   export: exportData,
   import: chooseImport,
+  suggestions: openSuggestions,
+  'export-categories': exportCategories,
   reset: resetData,
   surprise: toggleSurprise,
   ...sparkActions,
