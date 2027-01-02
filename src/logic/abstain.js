@@ -95,7 +95,6 @@ export function create(state, spec, now) {
   const { raw, title, habit: key, start, end } = spec,
     { bet } = offer(state, spec);
   if (!bet) throw new Error('Not enough coins. Finish an open bet first');
-  if (Stakes.freeSlots(state) < 1) throw new Error(`${Stakes.MAX_OPEN} open bets is the limit`);
   return add(state, { raw, title, habit: key, start, end }, bet, segments(start, end), now);
 }
 

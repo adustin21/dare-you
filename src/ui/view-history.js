@@ -2,6 +2,7 @@
 import * as Dates from '../logic/dates.js';
 import * as Tasks from '../logic/tasks.js';
 import * as Tree from '../logic/tree.js';
+import * as Suggest from '../logic/suggest.js';
 import { settledAbstains } from './view-abstains.js';
 import { spot } from './graphics.js';
 import { coins, esc, pct, signed, taskButton } from './html.js';
@@ -16,7 +17,18 @@ function stats(state, done) {
   return `<div class="stats">
       <div class="stat"><b>${won}–${done.length - won}</b><span>your record</span></div>
       <div class="stat"><b>${done.length ? pct(right / done.length) : '–'}</b><span>my calls right</span></div>
-      <div class="stat"><b>${coins(state.user.best)}</b><span>most coins</span></div></div>`;
+      <div class="stat"><b>${coins(state.user.best)}</b><span>most coins</span></div></div>${claudeStats(state)}`;
+}
+
+/** Claude's bets next to yours, once you have taken some. */
+function claudeStats(state) {
+  const { claude, yours } = Suggest.record(state);
+  if (!claude.offered) return '';
+  const rate = (x) => (x.settled ? pct(x.won / x.settled) : '–');
+  return `<div class="stats">
+      <div class="stat"><b>${claude.taken}/${claude.offered}</b><span>Claude's bets taken</span></div>
+      <div class="stat"><b>${rate(claude)}</b><span>of them won</span></div>
+      <div class="stat"><b>${rate(yours)}</b><span>of yours won</span></div></div>`;
 }
 
 function outcome(t) {

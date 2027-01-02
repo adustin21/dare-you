@@ -83,6 +83,7 @@ function settings(state) {
         ${settingText('Surprise bonus', 'After a win at 50% odds or better, the winnings sometimes count twice (15%) or four times (5%).')}
         <m3e-switch ${on ? 'checked' : ''} inert aria-hidden="true"></m3e-switch></button></div>
       <div class="setting-list">${setting('wizard', 'Setup wizard', 'Choose your categories again')}
+        ${setting('export-categories', 'Export categories', 'Copy your categories for Claude')}
         ${setting('export', 'Export', 'Save everything to a file')}
         ${setting('import', 'Import', 'Replace everything with a saved file')}</div>
       <div class="setting-list">${setting('reset', 'Reset', 'Delete your coins, cards, bets and tree', 'danger')}</div>`;

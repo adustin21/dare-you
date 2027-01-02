@@ -333,6 +333,15 @@ function finishAbstain(d, ctx, { lead }, { date, time, begin }, now) {
   d.abstain = { from, habit: Abstain.habit(rest) };
 }
 
+/**
+ * The habit a written "I won't" title is about, worked out as for a typed one, so both share a key:
+ * "Don't open social media" and "I won't open social media" -> the habit of "open social media".
+ */
+export function habitOf(title, now = new Date()) {
+  const d = parseClause(String(title), 0, now, null, {});
+  return d.abstain && d.abstain.habit ? d.abstain.habit : Abstain.habit(title);
+}
+
 // ---------- title cleanup ----------
 function baseVerb(w, verbs) {
   const lw = w.toLowerCase();

@@ -21,6 +21,7 @@ export const el = {
   input: $('#input'),
   backdrop: $('#backdrop'),
   clear: $('#clear'),
+  paste: $('#paste'),
   dlg: $('#dlg'),
   toast: $('#toast'),
   update: $('#update'),

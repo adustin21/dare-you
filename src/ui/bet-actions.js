@@ -156,7 +156,7 @@ function replan(t, mode) {
     if (end <= now) return 'That time has passed.';
     const old = Session.taskEnd(state, t);
     if (extending && end <= old) return `It's already due ${fmtWhen(old, new Date(now))}. Pick something later.`;
-    return extending ? '' : Tasks.retryProblem(state, t);
+    return '';
   };
   const offer = (end, now) => {
     const { range } = Tasks.replanBet(state, t, prog, end, now, { extending });

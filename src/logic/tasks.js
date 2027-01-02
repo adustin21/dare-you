@@ -183,12 +183,6 @@ export function extend(state, t, prog, end, now) {
   return paid;
 }
 
-/** Why there can't be a new attempt at t now, or ''. */
-export function retryProblem(state, t) {
-  const counted = [...kin(state, t.id)].some((id) => byId(state, id).status === 'open'); // as one of the open bets
-  return counted || Stakes.freeSlots(state) > 0 ? '' : `${Stakes.MAX_OPEN} open bets is the limit. Finish one first.`;
-}
-
 /**
  * After a loss: a new linked bet on the same task. Its steps move along.
  * offered: the bet that was shown before the loss, which has changed the odds since.
@@ -196,8 +190,6 @@ export function retryProblem(state, t) {
 export function retry(state, t, prog, end, now, { sessionId, stake, offered } = {}) {
   if (t.status !== 'lost' || next(state, t)) throw new Error('This task already has a newer attempt');
   if (end <= now) throw new Error('Pick a deadline in the future');
-  const problem = retryProblem(state, t);
-  if (problem) throw new Error(problem);
   const bet = offered || replanBet(state, t, prog, end, now, { stake }).bet,
     input = replanInput(t, prog, end, now);
   if (!bet) throw new Error(NO_COINS);

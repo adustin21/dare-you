@@ -15,7 +15,6 @@ const SUGGEST = 0.03,
 export const HARD_P = 0.6; // odds below this are a harder task
 export const SPARK = 0.5; // a spark suggests half of a normal stake
 const DEBT = 0.1; // how far below zero the balance may go, as a share of the most coins you ever had
-export const MAX_OPEN = 5;
 const HABIT = 0.03; // most you can stake on something you bet on again and again
 export const FREE_MS = 5 * 60000; // a bet can be taken back or re-estimated this long
 export const COMEBACK = 1.5; // winnings of the small bet offered right after a loss
@@ -112,19 +111,6 @@ const stepsCost = (state, t, now) =>
 
 /** Coins that losing t costs now: its stake for the part that isn't done, less what its steps pay themselves. */
 export const lossOf = (state, t, now) => Math.max(0, t.bet.stake * unfinished(state, t) - stepsCost(state, t, now));
-
-// ---------- open bets ----------
-/** Tasks count once with all their steps. The small bet after a slip is free, and so is the one spark. */
-function openBets(state) {
-  const byId = new Map(state.tasks.map((t) => [t.id, t]));
-  const out = new Set(state.abstains.filter((a) => isOpen(a) && !a.comeback).map((a) => a.id));
-  for (let t of state.tasks.filter(isOpen)) {
-    while (byId.has(t.parentId)) t = byId.get(t.parentId);
-    out.add(t.id);
-  }
-  return out;
-}
-export const freeSlots = (state) => MAX_OPEN - openBets(state).size;
 
 // ---------- choosing a stake ----------
 /**

@@ -1,7 +1,6 @@
 /* What you are typing: highlights in the input and one card per task found. State in, HTML out. */
 import * as Dates from '../logic/dates.js';
 import * as Session from '../logic/session.js';
-import * as Stakes from '../logic/stakes.js';
 import * as Tasks from '../logic/tasks.js';
 import * as Tree from '../logic/tree.js';
 import { button, chance, choiceBar, coins, dots, esc, odds, pathAttr, pathHTML, pct, short, signed } from './html.js';
@@ -230,7 +229,6 @@ const NEEDS = {
   clash: "a time that doesn't overlap your other bet on this",
   future: 'a deadline in the future',
   steps: "steps that fit into the task's time",
-  slot: `a free place, ${Stakes.MAX_OPEN} open bets is the limit`,
   coins: 'enough coins, so finish an open bet first',
 };
 

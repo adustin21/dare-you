@@ -622,7 +622,8 @@ main {
   color: var(--md-sys-color-on-surface-variant);
   opacity: 1;
 }
-#clear {
+#clear,
+#paste {
   position: absolute;
   right: 4px;
   bottom: 4px;
@@ -2068,4 +2069,243 @@ dialog.result.going:has(.long.last) {
   margin: 16px 0 0;
   font: var(--md-sys-typescale-body-small);
   color: var(--md-sys-color-on-surface-variant);
+}
+
+/* ---------- Claude's bets ---------- */
+.sg-paste {
+  gap: 12px;
+}
+.sg-paste .muted {
+  margin: 0;
+}
+.sg-text {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 160px;
+  padding: 12px 16px;
+  font: var(--md-sys-typescale-body-medium);
+  font-family: ui-monospace, monospace;
+  color: var(--md-sys-color-on-surface);
+  background: var(--md-sys-color-surface-container-highest);
+  border: 0;
+  border-bottom: 1px solid var(--md-sys-color-on-surface-variant);
+  border-radius: var(--md-sys-shape-extra-small) var(--md-sys-shape-extra-small) 0 0;
+  resize: vertical;
+}
+.sg-list {
+  gap: 8px;
+}
+.sg-row {
+  display: grid;
+  gap: 8px;
+  padding: 12px 16px 8px;
+  background: var(--md-sys-color-surface-container-low);
+  border-radius: var(--md-sys-shape-large);
+  transition: opacity var(--md-sys-motion-default-effects);
+}
+.sg-row.off {
+  opacity: 0.6;
+}
+.sg-take {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-height: 48px;
+}
+.sg-take input {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin: 2px 0 0;
+  accent-color: var(--md-sys-color-primary);
+}
+.sg-take .tx {
+  display: grid;
+  min-width: 0;
+}
+.sg-take .meta {
+  margin-top: 2px;
+}
+.sg-cat {
+  justify-self: start;
+  min-height: 48px;
+  padding: 0 12px;
+  margin: -8px 0 -8px -12px;
+  border-radius: var(--md-sys-shape-full);
+  color: var(--md-sys-color-primary);
+  font: var(--md-sys-typescale-label-large);
+  text-align: left;
+}
+.sg-cat small {
+  color: var(--md-sys-color-on-surface-variant);
+  font: var(--md-sys-typescale-label-medium);
+}
+.sg-why {
+  margin: 0;
+  color: var(--md-sys-color-on-surface-variant);
+  font: var(--md-sys-typescale-body-medium);
+}
+.sg-odds {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  min-height: 48px;
+}
+.sg-odds .p-badge {
+  padding: 4px 12px;
+}
+.sg-times {
+  font: var(--md-sys-typescale-title-large-emphasized);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.sg-stakes {
+  flex-basis: 100%;
+  color: var(--md-sys-color-on-surface-variant);
+}
+.sg-problem {
+  color: var(--md-sys-color-error);
+}
+/*
+ * Stake slider: M3 Expressive standard slider, size XS, with stop indicators (m3.material.io/components/sliders/specs):
+ * 16dp tracks with 8dp outer corners, a 4dp x 44dp handle that narrows to 2dp while pressed or focused, 6dp of space
+ * on each side of the handle, 4dp stops. The native input stays on top for touch, keys and screen readers; its thumb
+ * box is 12px wide so that the handle's centre lines up with the stops, 6px in from each end.
+ */
+.sg-slider {
+  --f: 0;
+  --c: calc(6px + var(--f) * (100% - 12px)); /* the handle's centre */
+  --hw: 4px;
+  --active: var(--md-sys-color-primary);
+  --inactive: var(--md-sys-color-secondary-container);
+  --handle: var(--md-sys-color-primary);
+  --stop: var(--md-sys-color-on-secondary-container);
+  --stop-on: var(--md-sys-color-on-primary);
+  position: relative;
+  height: 48px;
+  border-radius: 8px;
+}
+.sg-slider::before,
+.sg-slider::after,
+.sg-stops {
+  content: '';
+  position: absolute;
+  top: 16px;
+  height: 16px;
+  pointer-events: none;
+}
+.sg-slider::before {
+  left: 0;
+  width: max(0px, var(--c) - 8px);
+  background: var(--active);
+  border-radius: 8px 2px 2px 8px;
+}
+.sg-slider::after {
+  left: calc(var(--c) + 8px);
+  right: 0;
+  background: var(--inactive);
+  border-radius: 2px 8px 8px 2px;
+}
+.sg-slider:has(.sg-stake:disabled) {
+  --active: color-mix(in srgb, var(--md-sys-color-on-surface) 38%, transparent);
+  --inactive: color-mix(in srgb, var(--md-sys-color-on-surface) 12%, transparent);
+  --handle: color-mix(in srgb, var(--md-sys-color-on-surface) 38%, transparent);
+  --stop: var(--md-sys-color-on-surface);
+  --stop-on: var(--md-sys-color-inverse-on-surface);
+}
+.sg-slider:has(.sg-stake:active),
+.sg-slider:has(.sg-stake:focus-visible) {
+  --hw: 2px;
+}
+.sg-slider:has(.sg-stake:focus-visible) {
+  outline: 3px solid var(--md-sys-color-secondary);
+  outline-offset: 2px;
+}
+.sg-stops {
+  left: 0;
+  right: 0;
+  z-index: 1;
+}
+.sg-stops span {
+  position: absolute;
+  top: 6px;
+  left: calc(4px + var(--k) * (100% - 12px));
+  width: 4px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--stop);
+}
+.sg-stops span.on {
+  background: var(--stop-on);
+}
+.sg-stops span.at {
+  display: none;
+}
+.sg-stake {
+  position: relative;
+  z-index: 2;
+  display: block;
+  width: 100%;
+  height: 48px;
+  margin: 0;
+  background: transparent;
+  -webkit-appearance: none;
+  appearance: none;
+  cursor: pointer;
+}
+.sg-stake:disabled {
+  cursor: default;
+}
+.sg-stake:focus {
+  outline: none;
+}
+.sg-stake::-webkit-slider-runnable-track {
+  height: 48px;
+  background: transparent;
+}
+.sg-stake::-moz-range-track {
+  height: 48px;
+  background: transparent;
+}
+.sg-stake::-moz-range-progress {
+  background: transparent;
+}
+/* a 4dp bar in a 12px box: the side borders are clear */
+.sg-stake::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  box-sizing: border-box;
+  width: 12px;
+  height: 44px;
+  margin-top: 2px;
+  border: 0 solid transparent;
+  border-width: 0 calc((12px - var(--hw)) / 2);
+  border-radius: 6px;
+  background: var(--handle);
+  background-clip: content-box;
+  transition: border-width var(--md-sys-motion-fast-spatial);
+}
+.sg-stake::-moz-range-thumb {
+  box-sizing: border-box;
+  width: 12px;
+  height: 44px;
+  border: 0 solid transparent;
+  border-width: 0 calc((12px - var(--hw)) / 2);
+  border-radius: 6px;
+  background: var(--handle);
+  background-clip: content-box;
+  transition: border-width var(--md-sys-motion-fast-spatial);
+}
+.sg-slider[hidden],
+.sg-limits[hidden] {
+  display: none;
+}
+.sg-limits {
+  display: flex;
+  justify-content: space-between;
+  margin-top: -12px;
+  font: var(--md-sys-typescale-body-small);
+  color: var(--md-sys-color-on-surface-variant);
+  font-variant-numeric: tabular-nums;
 }

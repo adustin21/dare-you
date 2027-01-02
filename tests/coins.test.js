@@ -79,28 +79,19 @@ test('a stake never takes more than the coins you have, steps included', () => {
   expect(Stakes.limits(s, 0.4, { pledged: 1080, spread: 1.5 }).max).toBe(80);
 });
 
-test('five open bets; steps, a spark and the bet after a slip are extra', () => {
-  const s = rich(5000),
-    t = place(s);
-  Tasks.split(s, t, [{ title: 'a' }, { title: 'b' }], T0);
-  for (let i = 0; i < 3; i++) place(s);
+test('there is no limit on open bets, only on coins', () => {
+  const s = rich(5000);
+  const list = Array.from({ length: 8 }, () => place(s));
+  expect(list.every((t) => t.status === 'open')).toBe(true);
   Sparks.create(s, { title: 'x', windowMin: 5 }, T0);
-  expect(Stakes.freeSlots(s)).toBe(1);
-  const a = Abstain.create(s, { title: 'No x', habit: 'x', start: T0, end: T0 + 2 * H }, T0);
-  Abstain.slip(s, a, T0 + 1000);
-  Abstain.comeback(s, a, T0 + 2000);
-  expect(Stakes.freeSlots(s)).toBe(0);
-  expect(() => Abstain.create(s, { title: 'No y', habit: 'y', start: T0, end: T0 + H }, T0)).toThrow('limit');
+  expect(() => Abstain.create(s, { title: 'No y', habit: 'y', start: T0, end: T0 + H }, T0)).not.toThrow();
 });
 
-test('trying again needs a free place, continuing does not', () => {
+test('trying again needs no free place', () => {
   const s = rich(5000),
     old = place(s);
   Elo.resolve(s, old, 0, null, T0);
-  const list = Array.from({ length: 5 }, () => place(s));
-  expect(() => Tasks.retry(s, old, 0, T0 + 5 * H, T0)).toThrow('limit');
-  expect(Tasks.retryProblem(s, list[0])).toBe('');
-  Elo.resolve(s, list[0], 0, null, T0);
+  Array.from({ length: 6 }, () => place(s));
   expect(Tasks.retry(s, old, 0, T0 + 5 * H, T0, { stake: 40 }).bet.stake).toBe(40);
 });
 
