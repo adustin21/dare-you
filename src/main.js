@@ -37,7 +37,6 @@ const pageActions = {
   wizard,
   export: exportData,
   import: chooseImport,
-  suggestions: openSuggestions,
   'export-categories': exportCategories,
   reset: resetData,
   surprise: toggleSurprise,
@@ -64,6 +63,7 @@ function onToggle({ target: d }) {
 
 function drawIcons() {
   el.clear.innerHTML = icon('close');
+  el.paste.innerHTML = icon('content_paste');
   el.coin.innerHTML = coinStack;
   for (const b of $$('.tabs button')) {
     const name = b.dataset.icon,
@@ -76,6 +76,7 @@ function watchPage() {
   el.main.addEventListener('click', onMainClick);
   el.main.addEventListener('toggle', onToggle, true);
   el.pill.addEventListener('click', onSessionButton);
+  el.paste.addEventListener('click', openSuggestions);
   for (const b of $$('.tabs button')) b.addEventListener('click', () => setTab(b.dataset.tab));
   const top = $('.top');
   window.addEventListener('scroll', () => top.classList.toggle('scrolled', window.scrollY > 4), { passive: true });

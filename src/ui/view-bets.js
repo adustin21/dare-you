@@ -21,10 +21,6 @@ const EXAMPLES = [
 
 const isOpen = (t) => t.status === 'open';
 
-/** Bets Claude suggested: read from the clipboard, see suggest-actions.js. */
-const suggestions = () =>
-  `<div class="sg-open">${button('', 'data-act="suggestions"', "Claude's bets", 'content_paste')}</div>`;
-
 // ---------- pieces ----------
 /** Counts down by itself: updateClocks in session-actions.js updates every [data-left]. */
 const leftSpan = (end, now) => `<span data-left data-end="${end}">${fmtLeft(end - now)} left</span>`;
@@ -187,7 +183,7 @@ export function betsView(state, now, view) {
   view = view || { openDone: new Set() };
   const open = state.tasks.filter(isOpen);
   const abstains = abstainCards(state, now);
-  if (!open.length && !abstains.length) return suggestions() + emptyView(state);
+  if (!open.length && !abstains.length) return emptyView(state);
 
   const live = (t) => isOpen(t) || Tasks.steps(state, t.id).some(live);
   const soonest = (t) =>
@@ -230,7 +226,6 @@ export function betsView(state, now, view) {
     .sort(byTime)
     .map(({ html }) => ({ html }));
   return (
-    suggestions() +
     section('Waiting for you', waiting) +
     section('Open bets', tasks.filter(runs)) +
     section('Holding out', abstains.filter(runs))

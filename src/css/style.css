@@ -622,7 +622,8 @@ main {
   color: var(--md-sys-color-on-surface-variant);
   opacity: 1;
 }
-#clear {
+#clear,
+#paste {
   position: absolute;
   right: 4px;
   bottom: 4px;
@@ -2071,11 +2072,6 @@ dialog.result.going:has(.long.last) {
 }
 
 /* ---------- Claude's bets ---------- */
-.sg-open {
-  display: flex;
-  justify-content: flex-end;
-  margin: 8px 0;
-}
 .sg-paste {
   gap: 12px;
 }

@@ -43,7 +43,7 @@ Native ES modules, named exports only. `src/main.js` is the page's only entry po
 - `keypad.js`: the number pad, and choosing a stake on it. `card-files.js` fetches and opens sealed cards, `card-reveal.js` is the full-screen draw. `metal-screen.js`: the screen for reaching silver or gold, opened by `showCoins`. Both play through `big-moment.js`, with the timing in `cards.css`.
 - `wake-lock.js`: keeps the screen on while the full-screen countdown of a spark is open.
 - `dialogs.js`: `dialog`, and `ask*` for questions that return a promise.
-- `suggest-actions.js`: the "Claude's bets" button on the Bets tab (reads the clipboard, or a paste box), the list with odds, a stake slider per bet and one button to take them, and "Export categories" in the settings.
+- `suggest-actions.js`: "Claude's bets", the paste icon in the empty new-bet field (reads the clipboard, or a paste box), the list with odds, a stake slider per bet and one button to take them, and "Export categories" in the settings.
 
 `src/css/`: `tokens.css`, `style.css` and `cards.css`.
 

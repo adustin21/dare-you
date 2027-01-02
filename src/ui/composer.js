@@ -106,6 +106,7 @@ export function renderComposer() {
   el.backdrop.innerHTML = backdrop(ui.text, ui.analysis);
   el.backdrop.scrollTop = el.input.scrollTop;
   el.clear.hidden = !ui.text;
+  el.paste.hidden = !!ui.text; // Claude's bets, like an attach button: only while the field is empty
   autogrow(); // the clear button narrows the field, so measure after toggling it
   const html = sheet(state, ui, new Date());
   el.sheet.hidden = !html;
