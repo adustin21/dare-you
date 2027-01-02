@@ -111,8 +111,7 @@ test('a bet whose time has passed, a second spark and a full list are refused', 
     ]),
   );
   const rows = Suggest.offers(me(), many.bets, [], T0);
-  expect(rows.filter((r) => r.take).length).toBe(1 + Stakes.MAX_OPEN);
-  expect(rows.at(-1).problem).toContain('limit');
+  expect(rows.every((r) => r.take && !r.problem)).toBe(true); // no limit on open bets
 });
 
 test('taking the bets places them as Claude’s, the spark first and pointing at its bet', () => {

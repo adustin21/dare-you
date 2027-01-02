@@ -155,13 +155,12 @@ export function exportCategories(state) {
 const endOf = (t, start) => (t.at != null ? t.at : start + t.in * MIN);
 
 /**
- * Every bet of the block priced now. choice[i]: { take, stake, path }. Bets above that you take lock coins and
- * slots first, like drafts in the composer. Row: { b, take, bet, range, p, back, times, problem, path?, how?, start, end }.
+ * Every bet of the block priced now. choice[i]: { take, stake, path }. Bets above that you take lock coins
+ * first, like drafts in the composer. Row: { b, take, bet, range, p, back, times, problem, path?, how?, start, end }.
  */
 export function offers(state, bets, choice, now) {
   const open = Tasks.others(state, now);
-  let slots = Stakes.freeSlots(state),
-    pledged = 0;
+  let pledged = 0;
   const rows = bets.map((b, i) => ({ b, take: (choice[i] || {}).take !== false, problem: '' }));
   // times and places first: the do bets compete for the same hours
   rows.forEach((r, i) => {
@@ -206,12 +205,7 @@ export function offers(state, bets, choice, now) {
       r.back = r.bet.stake + (r.bet.most == null ? r.bet.win : r.bet.most); // an abstain bet's win is per part
       r.times = r.bet.stake ? r.back / r.bet.stake : null;
     }
-    if (!r.take) return;
-    if (b.kind !== 'spark') {
-      if (slots < 1) return refuse(`${Stakes.MAX_OPEN} open bets is the limit.`);
-      slots--;
-    }
-    pledged += r.bet.size; // the spark takes no slot, but its coins are locked first
+    if (r.take) pledged += r.bet.size; // the bets above lock their coins first
   });
   return rows;
 }
