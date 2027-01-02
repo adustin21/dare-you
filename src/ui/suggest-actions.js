@@ -100,9 +100,30 @@ const rowHTML = (r, i, now) => `<article class="sg-row" data-i="${i}">
     ${catLine(r)}
     ${r.b.why ? `<p class="sg-why">${esc(r.b.why)}</p>` : ''}
     <div class="sg-odds"></div>
-    <input class="sg-stake" type="range" aria-label="Stake for ${esc(r.b.title)}">
+    <div class="sg-slider"><div class="sg-stops"></div><input class="sg-stake" type="range" aria-label="Stake for ${esc(r.b.title)}"></div>
     <div class="sg-limits"><span></span><span></span></div>
   </article>`;
+
+// ---------- the stake slider ----------
+const MAX_STOPS = 10; // more stop indicators crowd the track: then only the one at its end
+
+/**
+ * M3 Expressive standard slider with stops, drawn around the native range input: --f is where the handle is (0 to 1),
+ * the stops are the values you can pick, or only the end of the track when there are too many.
+ */
+function drawSlider(box, input, { min, max }, step) {
+  const f = max > min ? (input.value - min) / (max - min) : 0,
+    n = Math.round((max - min) / step),
+    ks = n <= MAX_STOPS ? Array.from({ length: n + 1 }, (_, k) => k) : [n];
+  box.style.setProperty('--f', f);
+  box.querySelector('.sg-stops').innerHTML = ks
+    .map((k) => {
+      const at = n ? k / n : 0,
+        where = Math.abs(at - f) < 1e-9 ? 'at' : at < f ? 'on' : '';
+      return `<span class="${where}" style="--k:${at}"></span>`;
+    })
+    .join('');
+}
 
 /** Odds as a chance and as what a win returns for each coin, the way a bookmaker shows them. */
 const oddsHTML = (r) =>
@@ -126,18 +147,20 @@ function review(bets) {
       row.querySelector('.sg-odds').innerHTML = r.problem
         ? `<span class="sg-problem">${esc(r.problem)}</span>`
         : oddsHTML(r);
-      const slider = row.querySelector('.sg-stake'),
+      const box = row.querySelector('.sg-slider'),
+        slider = row.querySelector('.sg-stake'),
         { range } = r;
-      slider.hidden = !range || range.min === range.max;
+      box.hidden = !range || range.min === range.max;
       if (range) {
         Object.assign(slider, { min: range.min, max: range.max, step: per });
         slider.value = r.bet.size;
         slider.disabled = !r.take;
+        if (!box.hidden) drawSlider(box, slider, range, per);
         const [lo, hi] = row.querySelectorAll('.sg-limits span');
         lo.textContent = coins(range.min);
         hi.textContent = coins(range.max);
       }
-      row.querySelector('.sg-limits').hidden = slider.hidden;
+      row.querySelector('.sg-limits').hidden = box.hidden;
     });
     const n = rows.filter((r) => r.take).length;
     const ok = $d('[data-act=ok]');

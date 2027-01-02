@@ -2167,13 +2167,137 @@ dialog.result.going:has(.long.last) {
 .sg-problem {
   color: var(--md-sys-color-error);
 }
+/*
+ * Stake slider: M3 Expressive standard slider, size XS, with stop indicators (m3.material.io/components/sliders/specs):
+ * 16dp tracks with 8dp outer corners, a 4dp x 44dp handle that narrows to 2dp while pressed or focused, 6dp of space
+ * on each side of the handle, 4dp stops. The native input stays on top for touch, keys and screen readers; its thumb
+ * box is 12px wide so that the handle's centre lines up with the stops, 6px in from each end.
+ */
+.sg-slider {
+  --f: 0;
+  --c: calc(6px + var(--f) * (100% - 12px)); /* the handle's centre */
+  --hw: 4px;
+  --active: var(--md-sys-color-primary);
+  --inactive: var(--md-sys-color-secondary-container);
+  --handle: var(--md-sys-color-primary);
+  --stop: var(--md-sys-color-on-secondary-container);
+  --stop-on: var(--md-sys-color-on-primary);
+  position: relative;
+  height: 48px;
+  border-radius: 8px;
+}
+.sg-slider::before,
+.sg-slider::after,
+.sg-stops {
+  content: '';
+  position: absolute;
+  top: 16px;
+  height: 16px;
+  pointer-events: none;
+}
+.sg-slider::before {
+  left: 0;
+  width: max(0px, var(--c) - 8px);
+  background: var(--active);
+  border-radius: 8px 2px 2px 8px;
+}
+.sg-slider::after {
+  left: calc(var(--c) + 8px);
+  right: 0;
+  background: var(--inactive);
+  border-radius: 2px 8px 8px 2px;
+}
+.sg-slider:has(.sg-stake:disabled) {
+  --active: color-mix(in srgb, var(--md-sys-color-on-surface) 38%, transparent);
+  --inactive: color-mix(in srgb, var(--md-sys-color-on-surface) 12%, transparent);
+  --handle: color-mix(in srgb, var(--md-sys-color-on-surface) 38%, transparent);
+  --stop: var(--md-sys-color-on-surface);
+  --stop-on: var(--md-sys-color-inverse-on-surface);
+}
+.sg-slider:has(.sg-stake:active),
+.sg-slider:has(.sg-stake:focus-visible) {
+  --hw: 2px;
+}
+.sg-slider:has(.sg-stake:focus-visible) {
+  outline: 3px solid var(--md-sys-color-secondary);
+  outline-offset: 2px;
+}
+.sg-stops {
+  left: 0;
+  right: 0;
+  z-index: 1;
+}
+.sg-stops span {
+  position: absolute;
+  top: 6px;
+  left: calc(4px + var(--k) * (100% - 12px));
+  width: 4px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--stop);
+}
+.sg-stops span.on {
+  background: var(--stop-on);
+}
+.sg-stops span.at {
+  display: none;
+}
 .sg-stake {
+  position: relative;
+  z-index: 2;
+  display: block;
   width: 100%;
   height: 48px;
   margin: 0;
-  accent-color: var(--md-sys-color-primary);
+  background: transparent;
+  -webkit-appearance: none;
+  appearance: none;
+  cursor: pointer;
 }
-.sg-stake[hidden],
+.sg-stake:disabled {
+  cursor: default;
+}
+.sg-stake:focus {
+  outline: none;
+}
+.sg-stake::-webkit-slider-runnable-track {
+  height: 48px;
+  background: transparent;
+}
+.sg-stake::-moz-range-track {
+  height: 48px;
+  background: transparent;
+}
+.sg-stake::-moz-range-progress {
+  background: transparent;
+}
+/* a 4dp bar in a 12px box: the side borders are clear */
+.sg-stake::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  box-sizing: border-box;
+  width: 12px;
+  height: 44px;
+  margin-top: 2px;
+  border: 0 solid transparent;
+  border-width: 0 calc((12px - var(--hw)) / 2);
+  border-radius: 6px;
+  background: var(--handle);
+  background-clip: content-box;
+  transition: border-width var(--md-sys-motion-fast-spatial);
+}
+.sg-stake::-moz-range-thumb {
+  box-sizing: border-box;
+  width: 12px;
+  height: 44px;
+  border: 0 solid transparent;
+  border-width: 0 calc((12px - var(--hw)) / 2);
+  border-radius: 6px;
+  background: var(--handle);
+  background-clip: content-box;
+  transition: border-width var(--md-sys-motion-fast-spatial);
+}
+.sg-slider[hidden],
 .sg-limits[hidden] {
   display: none;
 }
