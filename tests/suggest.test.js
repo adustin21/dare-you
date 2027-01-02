@@ -1,5 +1,7 @@
 /* Claude's bets: reading a pasted block, pricing it with the app's odds, and taking it. */
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import * as Abstain from '../src/logic/abstain.js';
+import * as Parser from '../src/logic/parser.js';
 import * as Sparks from '../src/logic/sparks.js';
 import * as Stakes from '../src/logic/stakes.js';
 import * as Suggest from '../src/logic/suggest.js';
@@ -131,6 +133,18 @@ test('taking the bets places them as Claude’s, the spark first and pointing at
   expect(hold.end).toBe(new Date(2027, 0, 3, 13, 0).getTime());
   expect(Stakes.balance(s)).toBe(1200 - spark.bet.stake - 40 - hold.bet.stake);
   expect(s.suggestions).toEqual([{ at: T0, offered: 3, taken: 3 }]);
+});
+
+test('a pasted "I won\u2019t" bet is the same habit as a typed one', () => {
+  const typed = Parser.parseMany("I won't open social media until 1pm", new Date(T0), null, {}).drafts[0];
+  const s = me(),
+    { bets } = Suggest.parse(block([SPARK, DO, { ...HOLD, title: "Don't open social media" }]));
+  Suggest.place(s, bets, [], T0);
+  expect(s.abstains[0].habit).toBe(typed.abstain.habit);
+  expect(Parser.habitOf('No social media')).toBe(Parser.habitOf('social media'));
+  // so a typed bet on it now overlaps the pasted one
+  const spec = { habit: typed.abstain.habit, start: T0, end: T0 + 60 * MIN };
+  expect(Abstain.clash(s, spec)).toBeTruthy();
 });
 
 test('only the bets you keep are taken, and a category you pick wins', () => {

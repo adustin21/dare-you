@@ -14,7 +14,7 @@
 import * as Abstain from './abstain.js';
 import * as Cat from './categorizer.js';
 import * as Elo from './elo.js';
-import { resolveCategory } from './parser.js';
+import { habitOf, resolveCategory } from './parser.js';
 import { splitPath } from './phrase.js';
 import * as Sparks from './sparks.js';
 import * as Stakes from './stakes.js';
@@ -189,7 +189,7 @@ export function offers(state, bets, choice, now) {
     } else if (r.end <= now) {
       refuse('Its time has passed.');
     } else if (b.kind === 'abstain') {
-      const spec = { habit: Abstain.habit(b.title), start: r.start, end: r.end };
+      const spec = { habit: habitOf(b.title, new Date(now)), start: r.start, end: r.end };
       Object.assign(r, Abstain.offer(state, { ...spec, stake, pledged }));
       if (Abstain.clash(state, spec)) refuse('You already have a bet on this.');
     } else {
@@ -231,7 +231,14 @@ export function place(state, bets, choice, now) {
     abstain: (b, r) =>
       Abstain.create(
         state,
-        { raw: b.title, title: b.title, habit: Abstain.habit(b.title), start: r.start, end: r.end, stake: r.bet.size },
+        {
+          raw: b.title,
+          title: b.title,
+          habit: habitOf(b.title, new Date(now)),
+          start: r.start,
+          end: r.end,
+          stake: r.bet.size,
+        },
         now,
       ),
   };
